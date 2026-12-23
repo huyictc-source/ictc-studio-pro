@@ -23,6 +23,7 @@ export function BackgroundPanel({
   onOpenIdPhoto,
   onOpenSky,
   onOpenBokeh,
+  onOpenRelight,
   onOpenTemplates,
   onOpenAiUpscale,
   onExport,
@@ -30,6 +31,7 @@ export function BackgroundPanel({
   onOpenIdPhoto: () => void
   onOpenSky: () => void
   onOpenBokeh: () => void
+  onOpenRelight: () => void
   onOpenTemplates: () => void
   onOpenAiUpscale: () => void
   onExport: () => void
@@ -139,6 +141,18 @@ export function BackgroundPanel({
                 <small>{fx.category}</small>
               </button>
             ))}
+          </div>
+        </section>
+
+        <section className="group">
+          <h2 className="group__title">Đèn 3D (Relight AI) & Sương Mù 3D</h2>
+          <div className="lumato-tool-box">
+            <p className="panel__note" style={{ marginTop: 0 }}>
+              Tách sáng chủ thể gần và hậu cảnh xa theo chiều sâu 3D, cứu ngược sáng và phủ sương mù thể tích tự nhiên.
+            </p>
+            <button type="button" className="btn btn--primary" style={{ width: '100%' }} onClick={onOpenRelight}>
+              <IconSparkles size={15} /> Mở Đèn 3D & Sương Mù 3D
+            </button>
           </div>
         </section>
 

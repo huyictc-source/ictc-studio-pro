@@ -6,6 +6,7 @@ import {
   normaliseCalibration,
   type Calibration,
 } from './calibration'
+import { LOOKS_PRO } from './looksPro'
 
 export type Look = {
   id: string
@@ -1754,6 +1755,7 @@ export const LOOKS: Look[] = [
       mixer: { aqua: { hue: -6, saturation: 20, luminance: 6 } },
     },
   ),
+  ...LOOKS_PRO,
 ]
 
 export function blendLook(look: Look, amount: number): { adjustments: Adjustments; grade: Grade } {

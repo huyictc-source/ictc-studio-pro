@@ -17,6 +17,8 @@ export interface Adjustments {
   tint: number // -100 (green) .. 100 (magenta)
   vibrance: number // -100..100
   saturation: number // -100..100
+  colorDensity: number // -50..100 (Subtractive film color density)
+  filmPrint: number // 0..100 (Photochemical 2383 / AgX highlight roll-off)
 
   // Spatial work. Unlike everything above, these need neighbouring pixels, so
   // they run as separate passes over the already-framed image.
@@ -35,6 +37,7 @@ export interface Adjustments {
   // Portrait Studio (Evoto / Kumoo style GPU retouching, face-geometry safe)
   skinSmooth: number // 0..100 (Frequency Separation skin smoothing)
   skinEven: number // 0..100 (Skin tone redness/sallow evenness)
+  skinUniformity: number // 0..100 (Capture One-style skin hue/sat uniformity)
   skinBrighten: number // -50..100 (Skin brighten & de-yellow)
   skinRosy: number // -50..100 (Natural rosy / porcelain peach skin glow)
   skinDeshine: number // 0..100 (Oily highlight suppression on skin)
@@ -53,6 +56,8 @@ export const DEFAULT_ADJUSTMENTS: Adjustments = {
   tint: 0,
   vibrance: 0,
   saturation: 0,
+  colorDensity: 0,
+  filmPrint: 0,
   texture: 0,
   clarity: 0,
   sharpness: 0,
@@ -65,6 +70,7 @@ export const DEFAULT_ADJUSTMENTS: Adjustments = {
   grain: 0,
   skinSmooth: 0,
   skinEven: 0,
+  skinUniformity: 0,
   skinBrighten: 0,
   skinRosy: 0,
   skinDeshine: 0,
@@ -106,8 +112,11 @@ export const ADJUSTMENT_SPECS: AdjustmentSpec[] = [
   { key: 'tint', min: -100, max: 100, step: 1, origin: 0, group: 'color' },
   { key: 'vibrance', min: -100, max: 100, step: 1, origin: 0, group: 'color' },
   { key: 'saturation', min: -100, max: 100, step: 1, origin: 0, group: 'color' },
+  { key: 'colorDensity', min: -50, max: 100, step: 1, origin: 0, group: 'color' },
+  { key: 'filmPrint', min: 0, max: 100, step: 1, origin: 0, group: 'color' },
   { key: 'skinSmooth', min: 0, max: 100, step: 1, origin: 0, group: 'portrait' },
   { key: 'skinEven', min: 0, max: 100, step: 1, origin: 0, group: 'portrait' },
+  { key: 'skinUniformity', min: 0, max: 100, step: 1, origin: 0, group: 'portrait' },
   { key: 'skinBrighten', min: -50, max: 100, step: 1, origin: 0, group: 'portrait' },
   { key: 'skinRosy', min: -50, max: 100, step: 1, origin: 0, group: 'portrait' },
   { key: 'skinDeshine', min: 0, max: 100, step: 1, origin: 0, group: 'portrait' },
@@ -140,6 +149,7 @@ export function needsEffectPasses(a: Adjustments): boolean {
     a.grain > 0 ||
     a.skinSmooth > 0 ||
     a.skinEven > 0 ||
+    a.skinUniformity > 0 ||
     a.skinBrighten !== 0 ||
     a.skinRosy !== 0 ||
     a.skinDeshine > 0 ||

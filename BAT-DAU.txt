@@ -1,8 +1,8 @@
-ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v2.0.0 (SWISS FLAT DARKROOM & AUTO-UPDATE)
+ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.0.0 (PRO COLOR SCIENCE, 200+ PRESETS & AI 3D STUDIO)
 KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN QUYỀN CẤP ĐỘ 2
 
 1. FILE CÀI ĐẶT CHUẨN WINDOWS x64 (SemVer + Arch):
-   Bo-cai-dat\ICTC-Studio-Pro-2.0.0-win-x64-Setup.exe
+   Bo-cai-dat\ICTC-Studio-Pro-3.0.0-win-x64-Setup.exe
 
 2. BẢN CHẠY NGAY (PORTABLE, KHÔNG CẦN CÀI):
    Chuong-trinh\ICTC-Studio-Pro.exe
@@ -13,7 +13,11 @@ KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN 
    - Bản quyền & giấy phép mã nguồn mở: COPYRIGHT-AND-LICENSES.md
    - Mã kiểm tra toàn vẹn tệp cài đặt: Bo-cai-dat\SHA256SUMS.txt
 
-KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v2.0.0:
+KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v3.0.0:
+- KHOA HỌC MÀU PHIM 16-BIT GPU (DEHANCER + CAPTURE ONE + EVOTO): Độ đậm màu trừ quang học (Color Density), Nén phim chiếu rạp 2383 / AgX (Film Print), Đồng đều tông da chuẩn Studio (Skin Uniformity) và chế độ AI Adaptive Color Look tự cân sáng/WB trước khi áp màu.
+- KHO 200+ BỘ MÀU BẢN QUYỀN ĐỘC LẬP + NẠP HALDCLUT .PNG + KHO MÀU CÁ NHÂN: Bổ sung 84 bộ màu mới (VIP Tạp chí, Phim Cổ Điển 35mm/120mm, Du lịch, Phong cảnh hùng vĩ, Trong trẻo Nhật-Hàn Glass Skin, Newborn & Gia đình), hỗ trợ nạp trực tiếp HaldCLUT .png chuẩn RawTherapee/GitHub, lưu/xuất gói màu cá nhân (.ictc-pack.json) và phím tắt [ / ] duyệt màu siêu tốc.
+- AI CHÂN DUNG & ÁNH SÁNG 3D CỤC BỘ (0 CREDIT): Khử lóa kính mắt (Glasses Glare Remover), Thon gọn hàm & mở to mắt tinh tế (468 điểm MediaPipe), Cọ Xóa tóc con bay (Stray Hair Cleanup), Đèn 3D Relight AI & Sương mù thể tích 3D Atmosphere AI (Phím tắt R).
+- AI ĐỒNG BỘ SÁNG & CÂN BẰNG TRẮNG TOÀN ALBUM (GALLERY AUTO-SYNC) + TỰ ĐỘNG CẬP NHẬT QUA GITHUB RELEASES + ICON ĐỒNG BỘ HỆ SINH THÁI ICTC.
 - GIAO DIỆN SWISS FLAT DARKROOM HIỆN ĐẠI: Thiết kế phẳng tối giản, trung tính chuẩn chỉnh màu (#0b0d12 / #12151c), điểm nhấn tím Editor Violet (#7C3AED) & Filter Cyan (#06B6D4), bộ biểu tượng SVG nét mảnh 1.5px đồng bộ, hỗ trợ bàn phím focus-visible & giảm chuyển động.
 - LÀM ĐẸP DA SỨ TRẮNG HỒNG GPU (SKIN ROSY) & 4 BỘ TỐI ƯU NGHỆ THUẬT 1 CHẠM: Thanh trượt Da Sáng Hồng chạy trực tiếp trên shader WebGL2 16-bit cùng 4 nút tối ưu 1 chạm (Trong Trẻo Tinh Khiết, Da Đẹp Sáng Hồng, Nghệ Thuật Sâu Lắng, Nàng Thơ Ngược Nắng).
 - CẬP NHẬT PHIÊN BẢN TỰ ĐỘNG QUA GITHUB RELEASES: Tích hợp sẵn nút "Cập nhật" ngay trên thanh tiêu đề — tự kiểm tra bản phát hành mới, tải bộ cài .exe với thanh tiến trình và khởi chạy cài đặt 1 chạm.

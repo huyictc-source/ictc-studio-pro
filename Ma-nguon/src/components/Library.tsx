@@ -23,6 +23,32 @@ type Item = {
   cull?: CullReport
 }
 
+function measureWbCast(bitmap: ImageBitmap): { rRatio: number; bRatio: number } {
+  const w = 128
+  const h = Math.max(1, Math.round((w * bitmap.height) / Math.max(1, bitmap.width)))
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')
+  if (!ctx) return { rRatio: 1, bRatio: 1 }
+  ctx.drawImage(bitmap, 0, 0, w, h)
+  const px = ctx.getImageData(0, 0, w, h).data
+  let sr = 0, sg = 0, sb = 0, n = 0
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 128) continue
+    const l = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]
+    if (l > 30 && l < 230) {
+      sr += px[i]
+      sg += px[i + 1]
+      sb += px[i + 2]
+      n++
+    }
+  }
+  if (!n) return { rRatio: 1, bRatio: 1 }
+  const mg = Math.max(15, sg / n)
+  return { rRatio: sr / n / mg, bRatio: sb / n / mg }
+}
+
 export function Library() {
   const [items, setItems] = useState<Item[]>([])
   const [selected, setSelected] = useState('')
@@ -281,20 +307,26 @@ export function Library() {
     setBusy(true)
     save()
     const masterLum = measureMedianLuminance(s.image.bitmap)
+    const masterWb = measureWbCast(s.image.bitmap)
     let synced = 0
     for (const item of targets) {
-      setProgress(`Cân sáng ${synced + 1}/${targets.length}`)
+      setProgress(`AI Đồng bộ ${synced + 1}/${targets.length}`)
       const adj = structuredClone(s.edit.adjustments)
       let bitmap: ImageBitmap | undefined
       try {
         const decoded = await decodeBlob(item.file, item.file.name)
         bitmap = decoded.bitmap
         const targetLum = measureMedianLuminance(bitmap)
+        const targetWb = measureWbCast(bitmap)
         const deltaEv = Math.max(
           -1.2,
           Math.min(1.2, Math.log2(Math.max(0.05, masterLum) / Math.max(0.05, targetLum)) * 0.65),
         )
+        const deltaTemp = Math.round(
+          Math.max(-25, Math.min(25, ((masterWb.rRatio - targetWb.rRatio) - (masterWb.bRatio - targetWb.bRatio)) * 42)),
+        )
         adj.exposure = Math.max(-5, Math.min(5, Number((adj.exposure + deltaEv).toFixed(2))))
+        adj.temperature = Math.max(-100, Math.min(100, adj.temperature + deltaTemp))
       } catch {
         /* keep master exposure */
       } finally {
@@ -302,7 +334,7 @@ export function Library() {
       }
       item.edit = { ...freshEdit(1, 1), adjustments: adj, grade: structuredClone(s.edit.grade) }
       item.colorOnly = true
-      item.history = [{ edit: item.edit, label: { kind: 'text', text: 'Đồng bộ thông minh' } }]
+      item.history = [{ edit: item.edit, label: { kind: 'text', text: 'AI Đồng bộ Sáng & WB' } }]
       item.index = 0
       synced++
     }
@@ -311,7 +343,7 @@ export function Library() {
     locked.current = false
     useEditor.getState().notify({
       kind: 'info',
-      message: `Đã đồng bộ màu & cân sáng tự động cho ${synced} ảnh theo ảnh chuẩn hiện tại.`,
+      message: `Đã đồng bộ màu + tự cân phơi sáng & cân bằng trắng (WB) cho ${synced} ảnh theo ảnh chuẩn.`,
     })
   }
 

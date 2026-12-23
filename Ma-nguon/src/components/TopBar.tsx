@@ -70,8 +70,8 @@ export function TopBar({
         <button
           type="button"
           className={`btn btn--icon${showLooks ? ' btn--active' : ''}`}
-          title={showLooks ? 'Ẩn kho 116 bộ màu' : 'Hiện kho 116 bộ màu'}
-          aria-label={showLooks ? 'Ẩn kho 116 bộ màu' : 'Hiện kho 116 bộ màu'}
+          title={showLooks ? 'Ẩn kho 200+ bộ màu' : 'Hiện kho 200+ bộ màu'}
+          aria-label={showLooks ? 'Ẩn kho 200+ bộ màu' : 'Hiện kho 200+ bộ màu'}
           aria-pressed={showLooks}
           onClick={onToggleLooks}
         >
@@ -83,8 +83,8 @@ export function TopBar({
         <span className="topbar__name">
           ICTC <small>STUDIO PRO</small>
         </span>
-        <span className="version-badge" title="ICTC Studio Pro v2.0.0">
-          v2.0.0
+        <span className="version-badge" title="ICTC Studio Pro v3.0.0">
+          v3.0.0
         </span>
         <button
           type="button"

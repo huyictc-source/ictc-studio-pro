@@ -10,7 +10,7 @@
  *     studio backdrop folds while preserving sharp seams and outlines.
  */
 
-export type RetouchTool = 'heal' | 'dewrinkle'
+export type RetouchTool = 'heal' | 'dewrinkle' | 'stray-hair'
 
 /**
  * Radial perimeter-matched Spot Healing dab at `(cx, cy)` with pixel `radius`.
@@ -184,6 +184,78 @@ export function applyDewrinkle(
       dst[idx] = Math.round(cR * (1 - alpha) + (sumR / wSum) * alpha)
       dst[idx + 1] = Math.round(cG * (1 - alpha) + (sumG / wSum) * alpha)
       dst[idx + 2] = Math.round(cB * (1 - alpha) + (sumB / wSum) * alpha)
+    }
+  }
+
+  ctx.putImageData(img, bx, by)
+}
+
+/**
+ * Stray Hair Cleanup Brush (Evoto-style flyaway hair suppressor).
+ * Detects thin dark/outlier hair strands against lighter skin or studio backdrops
+ * and replaces only those thin filament pixels with the local upper-percentile
+ * background/skin color, keeping solid edges intact.
+ */
+export function applyStrayHairCleanup(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  strength = 0.85,
+): void {
+  const r = Math.max(8, Math.round(radius))
+  const pad = 4
+  const bx = Math.max(0, Math.floor(cx - r - pad))
+  const by = Math.max(0, Math.floor(cy - r - pad))
+  const bw = Math.min(ctx.canvas.width - bx, Math.ceil(cx + r + pad) - bx)
+  const bh = Math.min(ctx.canvas.height - by, Math.ceil(cy + r + pad) - by)
+  if (bw <= 8 || bh <= 8) return
+
+  const img = ctx.getImageData(bx, by, bw, bh)
+  const src = new Uint8ClampedArray(img.data)
+  const dst = img.data
+  const lcx = cx - bx
+  const lcy = cy - by
+
+  const offsets = [
+    [-3, -3], [0, -3], [3, -3],
+    [-3, 0], [3, 0],
+    [-3, 3], [0, 3], [3, 3],
+  ]
+
+  for (let y = 3; y < bh - 3; y++) {
+    for (let x = 3; x < bw - 3; x++) {
+      const dist = Math.hypot(x - lcx, y - lcy)
+      if (dist >= r) continue
+
+      const idx = (y * bw + x) * 4
+      const cR = src[idx], cG = src[idx + 1], cB = src[idx + 2]
+      const cLum = 0.299 * cR + 0.587 * cG + 0.114 * cB
+
+      // Sample surrounding ring; pick top-50% brightest (clean backdrop/skin)
+      const samples: { l: number; r: number; g: number; b: number }[] = []
+      for (const [ox, oy] of offsets) {
+        const ni = ((y + oy) * bw + (x + ox)) * 4
+        const nr = src[ni], ng = src[ni + 1], nb = src[ni + 2]
+        samples.push({ l: 0.299 * nr + 0.587 * ng + 0.114 * nb, r: nr, g: ng, b: nb })
+      }
+      samples.sort((a, b) => b.l - a.l)
+      const top = samples.slice(0, 4)
+      const bgR = top.reduce((s, p) => s + p.r, 0) / 4
+      const bgG = top.reduce((s, p) => s + p.g, 0) / 4
+      const bgB = top.reduce((s, p) => s + p.b, 0) / 4
+      const bgLum = top.reduce((s, p) => s + p.l, 0) / 4
+
+      // Only suppress thin strands noticeably darker than local skin/backdrop
+      const diff = bgLum - cLum
+      if (diff < 10) continue
+      const strandWeight = Math.min(1, (diff - 10) / 36)
+      const falloff = 0.5 * (1 + Math.cos((dist / r) * Math.PI))
+      const alpha = falloff * strength * strandWeight
+
+      dst[idx] = Math.round(cR * (1 - alpha) + bgR * alpha)
+      dst[idx + 1] = Math.round(cG * (1 - alpha) + bgG * alpha)
+      dst[idx + 2] = Math.round(cB * (1 - alpha) + bgB * alpha)
     }
   }
 

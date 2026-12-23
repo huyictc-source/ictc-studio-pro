@@ -25,9 +25,10 @@ uniform float u_glow;      // 0..1
 uniform float u_halation;  // 0..1
 uniform float u_vignette;  // -1..1
 uniform float u_grain;     // 0..1
-uniform float u_skinSmooth;   // 0..1
-uniform float u_skinEven;     // 0..1
-uniform float u_skinBrighten; // -0.5..1
+uniform float u_skinSmooth;     // 0..1
+uniform float u_skinEven;       // 0..1
+uniform float u_skinUniformity; // 0..1 (Capture One-style skin hue/sat uniformity)
+uniform float u_skinBrighten;   // -0.5..1
 uniform float u_skinRosy;     // -0.5..1
 uniform float u_skinDeshine;  // 0..1
 uniform float u_dodgeBurn;    // 0..1
@@ -111,10 +112,11 @@ void main() {
     c += localDiff * u_clarity * 0.65 * (0.25 + 0.75 * midWeight);
   }
 
-  // --- Portrait Studio (Evoto / Kumoo style GPU retouch) ------------------
+  // --- Portrait Studio (Evoto / Kumoo / Capture One GPU retouch) ----------
   if (
     u_skinSmooth > 0.0 ||
     u_skinEven > 0.0 ||
+    u_skinUniformity > 0.0 ||
     abs(u_skinBrighten) > 1e-5 ||
     abs(u_skinRosy) > 1e-5 ||
     u_skinDeshine > 0.0
@@ -137,6 +139,29 @@ void main() {
         float lumB = max(dot(blurred, LUMA), 1e-4);
         vec3 evenTarget = clamp(blurred * (lumC / lumB), 0.0, 1.0);
         c = mix(c, evenTarget, mask * u_skinEven * 0.62);
+      }
+
+      // 2b. Capture One-style Skin Tone Uniformity: harmonises stray redness,
+      //     yellowish casts and saturation spikes across skin toward a clean
+      //     balanced skin chroma while preserving exact luminance & pores.
+      if (u_skinUniformity > 0.0) {
+        float lumC = dot(c, LUMA);
+        float cb = -0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b;
+        float cr =  0.5 * c.r - 0.418688 * c.g - 0.081312 * c.b;
+        float cbB = -0.168736 * blurred.r - 0.331264 * blurred.g + 0.5 * blurred.b;
+        float crB =  0.5 * blurred.r - 0.418688 * blurred.g - 0.081312 * blurred.b;
+        // Blend local chroma with ideal balanced porcelain-warm skin axis
+        float targetCb = mix(cbB, -0.062, 0.32);
+        float targetCr = mix(crB,  0.095, 0.32);
+        float uAmt = mask * u_skinUniformity * 0.72;
+        float nCb = mix(cb, targetCb, uAmt);
+        float nCr = mix(cr, targetCr, uAmt);
+        vec3 uniformRgb = vec3(
+          lumC + 1.402 * nCr,
+          lumC - 0.344136 * nCb - 0.714136 * nCr,
+          lumC + 1.772 * nCb
+        );
+        c = clamp(uniformRgb, 0.0, 1.0);
       }
 
       // 3. Skin brighten & de-yellow: lifts skin cleanly and gently neutralises

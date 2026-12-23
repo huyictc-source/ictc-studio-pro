@@ -7,6 +7,7 @@ import { IconDownload, IconReset } from './icons'
 const PORTRAIT_KEYS: AdjustmentKey[] = [
   'skinSmooth',
   'skinEven',
+  'skinUniformity',
   'skinBrighten',
   'skinRosy',
   'skinDeshine',
@@ -19,7 +20,7 @@ const PORTRAIT_PRESETS = [
     id: 'bridal',
     label: 'Ảnh cưới trắng hồng',
     desc: 'Da sứ trong trẻo, sáng nhẹ & mềm',
-    patch: { skinSmooth: 46, skinEven: 40, skinBrighten: 24, skinRosy: 28, skinDeshine: 30, dodgeBurn: 24, glow: 14 },
+    patch: { skinSmooth: 46, skinEven: 40, skinUniformity: 36, skinBrighten: 24, skinRosy: 28, skinDeshine: 30, dodgeBurn: 24, glow: 14 },
   },
   {
     id: 'id_clean',
@@ -74,6 +75,7 @@ export function PortraitPanel({
           ...useEditor.getState().edit.adjustments,
           skinSmooth: 0,
           skinEven: 0,
+          skinUniformity: 0,
           skinBrighten: 0,
           skinRosy: 0,
           skinDeshine: 0,

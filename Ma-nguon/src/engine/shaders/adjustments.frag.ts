@@ -33,8 +33,10 @@ uniform float u_dehaze;      // -1..1
 uniform float u_fade;        // 0..1
 uniform float u_temperature; // -1..1
 uniform float u_tint;        // -1..1
-uniform float u_vibrance;    // -1..1
-uniform float u_saturation;  // -1..1
+uniform float u_vibrance;     // -1..1
+uniform float u_saturation;   // -1..1
+uniform float u_colorDensity; // -0.5..1 (subtractive film color density)
+uniform float u_filmPrint;    // 0..1 (photochemical 2383 / AgX highlight roll-off)
 uniform vec3  u_calHue;      // RGB primary hue shift (-1..1)
 uniform vec3  u_calSat;      // RGB primary saturation shift (-1..1)
 uniform vec4 u_mixer[8]; // hue centre, hue shift, saturation, luminance
@@ -253,6 +255,49 @@ vec3 applyFade(vec3 c, float amount) {
   return clamp(lift + c * (1.0 - lift * 0.72), 0.0, 1.0);
 }
 
+/**
+ * Subtractive film color density (Dehancer / photochemical dye model).
+ * Positive values deepen chroma luminance so colours read rich and velvety
+ * instead of neon-bright; negative values lift chroma toward airy pastel.
+ */
+vec3 applyColorDensity(vec3 c, float amount) {
+  if (abs(amount) < 1e-5) return c;
+  float maxC = max(c.r, max(c.g, c.b));
+  float minC = min(c.r, min(c.g, c.b));
+  float chroma = maxC - minC;
+  float lum = dot(c, LUMA);
+  if (amount > 0.0) {
+    float darken = 1.0 - chroma * amount * 0.34;
+    vec3 dense = c * darken;
+    vec3 enriched = mix(vec3(dot(dense, LUMA)), dense, 1.0 + amount * 0.16);
+    return clamp(enriched, 0.0, 1.0);
+  }
+  float lift = (-amount) * chroma * 0.24;
+  vec3 airy = mix(c, c + (1.0 - c) * lift, 0.85);
+  return clamp(mix(vec3(lum), airy, 1.0 + amount * 0.12), 0.0, 1.0);
+}
+
+/**
+ * Photochemical Print Film 2383 / AgX-inspired tonal roll-off.
+ * Smoothly compresses highlight shoulders (protecting bridal dresses & skies),
+ * adds velvety black toe depth and subtle warm-mid / cool-deep separation.
+ */
+vec3 applyFilmPrint(vec3 c, float amount) {
+  if (amount <= 1e-5) return c;
+  vec3 x = clamp(c, 0.0, 1.0);
+  // Smooth S-curve with gentle shoulder compression (AgX-like)
+  vec3 toe = x * x * (3.0 - 2.0 * x);
+  vec3 shoulder = (x * 1.18) / (1.0 + 0.18 * x);
+  vec3 curve = mix(toe, shoulder, smoothstep(0.45, 1.0, x));
+  float lum = dot(curve, LUMA);
+  float shadowW = 1.0 - smoothstep(0.0, 0.42, lum);
+  float midW = 4.0 * lum * (1.0 - lum);
+  // Subtle 2383 print split: cool deep shadow, warm golden midtone
+  vec3 tint = vec3(-0.012, 0.002, 0.016) * shadowW + vec3(0.018, 0.006, -0.014) * midW;
+  vec3 printed = clamp(curve + tint, 0.0, 1.0);
+  return mix(c, printed, amount * 0.85);
+}
+
 vec3 applyMixer(vec3 c) {
   vec3 hsv = rgbToHsv(c);
   vec3 delta = vec3(0.0);
@@ -413,6 +458,8 @@ void main() {
 
   c = mix(vec3(grey), c, 1.0 + u_saturation);
   c = clamp(c, 0.0, 1.0);
+  c = applyColorDensity(c, u_colorDensity);
+  c = applyFilmPrint(c, u_filmPrint);
 
   // --- secondaries -------------------------------------------------------
   c = applyMixer(c);

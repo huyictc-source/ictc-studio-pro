@@ -39,7 +39,7 @@ const AI_BEAUTY_PRESETS: {
     id: 'reset',
     name: 'Đặt lại 0',
     desc: 'Đưa toàn bộ thanh AI về mặc định',
-    patch: { faceRelight: 0, darkCircles: 0, eyeBrighten: 0, teethWhiten: 0, lipTint: 0, cheekBlush: 0 },
+    patch: { faceRelight: 0, darkCircles: 0, eyeBrighten: 0, glassesGlare: 0, teethWhiten: 0, lipTint: 0, cheekBlush: 0, slimJaw: 0, eyeEnlarge: 0 },
   },
 ]
 
@@ -258,6 +258,42 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
                 disabled={faces.length === 0}
                 value={opts.eyeBrighten}
                 onChange={(e) => setOpts((o) => ({ ...o, eyeBrighten: Number(e.target.value) }))}
+              />
+
+              <label className="field__label">
+                Khử lóa kính mắt (Glare Remover): <b>{opts.glassesGlare}%</b>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                disabled={faces.length === 0}
+                value={opts.glassesGlare}
+                onChange={(e) => setOpts((o) => ({ ...o, glassesGlare: Number(e.target.value) }))}
+              />
+
+              <label className="field__label">
+                Thon gọn hàm tự nhiên: <b>{opts.slimJaw}%</b>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                disabled={faces.length === 0}
+                value={opts.slimJaw}
+                onChange={(e) => setOpts((o) => ({ ...o, slimJaw: Number(e.target.value) }))}
+              />
+
+              <label className="field__label">
+                Mở to mắt tinh tế: <b>{opts.eyeEnlarge}%</b>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                disabled={faces.length === 0}
+                value={opts.eyeEnlarge}
+                onChange={(e) => setOpts((o) => ({ ...o, eyeEnlarge: Number(e.target.value) }))}
               />
 
               <label className="field__label">

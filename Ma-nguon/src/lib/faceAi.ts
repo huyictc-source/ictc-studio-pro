@@ -4,10 +4,13 @@ export interface FaceBeautyOptions {
   faceRelight: number // 0..100 (Illuminate face oval naturally)
   darkCircles: number // 0..100 (Lift & neutralize under-eye shadows)
   eyeBrighten: number // 0..100 (Brighten eyes & crisp catchlight)
+  glassesGlare: number // 0..100 (Evoto-style eyeglass specular glare remover)
   teethWhiten: number // 0..100 (De-yellow & brighten teeth)
   lipTint: number // 0..100 (Natural rosy lip enhancement)
   lipColor: 'rose' | 'coral' | 'berry'
   cheekBlush: number // 0..100 (Soft studio cheekbone blush)
+  slimJaw: number // 0..100 (Subtle natural jawline contour)
+  eyeEnlarge: number // 0..100 (Subtle natural eye enlargement)
   showMesh: boolean
 }
 
@@ -15,10 +18,13 @@ export const DEFAULT_FACE_BEAUTY: FaceBeautyOptions = {
   faceRelight: 0,
   darkCircles: 0,
   eyeBrighten: 0,
+  glassesGlare: 0,
   teethWhiten: 0,
   lipTint: 0,
   lipColor: 'rose',
   cheekBlush: 0,
+  slimJaw: 0,
+  eyeEnlarge: 0,
   showMesh: false,
 }
 
@@ -254,6 +260,54 @@ export function renderFaceBeauty(
     }
   }
 
+  // 3b. Glasses Glare Remover (attenuates harsh specular reflections over eyes)
+  if (options.glassesGlare > 0) {
+    const lensMask = buildPolygonMask(
+      w,
+      h,
+      faces,
+      [LEFT_EYE, RIGHT_EYE, LEFT_UNDER_EYE, RIGHT_UNDER_EYE],
+      Math.max(8, faceSpan * 0.11),
+    )
+    const amt = (options.glassesGlare / 100) * 0.82
+    const origCopy = new Uint8ClampedArray(d)
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const p = y * w + x
+        const m = lensMask[p] / 255
+        if (m < 0.05) continue
+        const i = p * 4
+        const r = origCopy[i], g = origCopy[i + 1], b = origCopy[i + 2]
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b
+        const chroma = Math.max(r, g, b) - Math.min(r, g, b)
+        // Target blown specular reflections (very bright & desaturated/cyan-white)
+        if (luma < 185 || chroma > 55) continue
+        const glareConf = Math.min(1, (luma - 185) / 55) * Math.min(1, (55 - chroma) / 40)
+        // Estimate non-glare local color from slightly darker neighbours
+        let accR = 0, accG = 0, accB = 0, cnt = 0
+        for (const [ox, oy] of [[-4, 0], [4, 0], [0, -4], [0, 4], [-3, -3], [3, 3]]) {
+          const nx = Math.max(0, Math.min(w - 1, x + ox))
+          const ny = Math.max(0, Math.min(h - 1, y + oy))
+          const ni = (ny * w + nx) * 4
+          const nl = 0.299 * origCopy[ni] + 0.587 * origCopy[ni + 1] + 0.114 * origCopy[ni + 2]
+          if (nl < luma - 12) {
+            accR += origCopy[ni]
+            accG += origCopy[ni + 1]
+            accB += origCopy[ni + 2]
+            cnt++
+          }
+        }
+        const wgt = m * amt * glareConf
+        const targetR = cnt > 0 ? accR / cnt : r * 0.68
+        const targetG = cnt > 0 ? accG / cnt : g * 0.66
+        const targetB = cnt > 0 ? accB / cnt : b * 0.64
+        d[i] = Math.round(r * (1 - wgt) + targetR * wgt)
+        d[i + 1] = Math.round(g * (1 - wgt) + targetG * wgt)
+        d[i + 2] = Math.round(b * (1 - wgt) + targetB * wgt)
+      }
+    }
+  }
+
   // 4. Natural Teeth Whitening (targets teeth inside inner mouth only)
   if (options.teethWhiten > 0) {
     const mask = buildPolygonMask(w, h, faces, [INNER_MOUTH], Math.max(1.5, faceSpan * 0.014))
@@ -303,6 +357,89 @@ export function renderFaceBeauty(
   }
 
   ctx.putImageData(img, 0, 0)
+
+  // 5b. Subtle Face Contour Warp (Slim Jaw & Eye Enlarge via smooth inverse mapping)
+  if (options.slimJaw > 0 || options.eyeEnlarge > 0) {
+    const srcSnap = ctx.getImageData(0, 0, w, h)
+    const dstImg = ctx.createImageData(w, h)
+    const s = srcSnap.data
+    const out = dstImg.data
+    out.set(s)
+
+    const sampleBilinear = (sx: number, sy: number, outIdx: number) => {
+      const cx = Math.max(0, Math.min(w - 1.001, sx))
+      const cy = Math.max(0, Math.min(h - 1.001, sy))
+      const x0 = Math.floor(cx), y0 = Math.floor(cy)
+      const fx = cx - x0, fy = cy - y0
+      const i00 = (y0 * w + x0) * 4
+      const i10 = i00 + 4
+      const i01 = i00 + w * 4
+      const i11 = i01 + 4
+      for (let ch = 0; ch < 3; ch++) {
+        const top = s[i00 + ch] * (1 - fx) + s[i10 + ch] * fx
+        const bot = s[i01 + ch] * (1 - fx) + s[i11 + ch] * fx
+        out[outIdx + ch] = Math.round(top * (1 - fy) + bot * fy)
+      }
+      out[outIdx + 3] = 255
+    }
+
+    for (const face of faces) {
+      const span = Math.hypot((face[234].x - face[454].x) * w, (face[234].y - face[454].y) * h)
+      const nose = { x: face[1].x * w, y: face[1].y * h }
+
+      if (options.slimJaw > 0) {
+        const str = (options.slimJaw / 100) * span * 0.075
+        const jawRad = span * 0.34
+        const jawAnchors = [172, 136, 397, 365]
+        for (const idx of jawAnchors) {
+          const pt = face[idx]
+          if (!pt) continue
+          const ax = pt.x * w, ay = pt.y * h
+          const dirX = nose.x - ax, dirY = nose.y - ay
+          const len = Math.max(1, Math.hypot(dirX, dirY))
+          const ux = dirX / len, uy = dirY / len
+          const xMin = Math.max(0, Math.floor(ax - jawRad))
+          const xMax = Math.min(w - 1, Math.ceil(ax + jawRad))
+          const yMin = Math.max(0, Math.floor(ay - jawRad))
+          const yMax = Math.min(h - 1, Math.ceil(ay + jawRad))
+          for (let y = yMin; y <= yMax; y++) {
+            for (let x = xMin; x <= xMax; x++) {
+              const dist = Math.hypot(x - ax, y - ay)
+              if (dist >= jawRad) continue
+              const t = 1 - dist / jawRad
+              const falloff = t * t * (3 - 2 * t)
+              const disp = falloff * str
+              // Inverse map: pull outer pixels inward along jaw vector
+              sampleBilinear(x - ux * disp, y - uy * disp, (y * w + x) * 4)
+            }
+          }
+        }
+      }
+
+      if (options.eyeEnlarge > 0) {
+        const scaleAmt = (options.eyeEnlarge / 100) * 0.14
+        const eyeRad = span * 0.16
+        for (const eyePoly of [LEFT_EYE, RIGHT_EYE]) {
+          const c = centerOf(face, eyePoly, w, h)
+          const xMin = Math.max(0, Math.floor(c.x - eyeRad))
+          const xMax = Math.min(w - 1, Math.ceil(c.x + eyeRad))
+          const yMin = Math.max(0, Math.floor(c.y - eyeRad))
+          const yMax = Math.min(h - 1, Math.ceil(c.y + eyeRad))
+          for (let y = yMin; y <= yMax; y++) {
+            for (let x = xMin; x <= xMax; x++) {
+              const dx = x - c.x, dy = y - c.y
+              const dist = Math.hypot(dx, dy)
+              if (dist >= eyeRad || dist < 0.5) continue
+              const norm = dist / eyeRad
+              const factor = 1 - scaleAmt * (1 - norm * norm)
+              sampleBilinear(c.x + dx * factor, c.y + dy * factor, (y * w + x) * 4)
+            }
+          }
+        }
+      }
+    }
+    ctx.putImageData(dstImg, 0, 0)
+  }
 
   // 6. Soft Cheekbone Blush (radial studio glow anchored to cheekbones)
   if (options.cheekBlush > 0) {

@@ -47,6 +47,8 @@ function toUniforms(a: Adjustments) {
     u_tint: a.tint / 100,
     u_vibrance: a.vibrance / 100,
     u_saturation: a.saturation / 100,
+    u_colorDensity: a.colorDensity / 100,
+    u_filmPrint: a.filmPrint / 100,
   }
 }
 
@@ -253,6 +255,7 @@ export class Renderer {
       adjustments.halation > 0 ||
       adjustments.skinSmooth > 0 ||
       adjustments.skinEven > 0 ||
+      adjustments.skinUniformity > 0 ||
       adjustments.skinDeshine > 0 ||
       adjustments.dodgeBurn > 0
     const targets = this.ensureTargets(adjustments, width, height, needsBlurPass)
@@ -323,6 +326,7 @@ export class Renderer {
     this.finish.setFloat('u_grain', adjustments.grain / 100)
     this.finish.setFloat('u_skinSmooth', adjustments.skinSmooth / 100)
     this.finish.setFloat('u_skinEven', adjustments.skinEven / 100)
+    this.finish.setFloat('u_skinUniformity', adjustments.skinUniformity / 100)
     this.finish.setFloat('u_skinBrighten', adjustments.skinBrighten / 100)
     this.finish.setFloat('u_skinRosy', adjustments.skinRosy / 100)
     this.finish.setFloat('u_skinDeshine', adjustments.skinDeshine / 100)

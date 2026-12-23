@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEditor } from '../state/editorStore'
-import { applyDewrinkle, applySpotHeal, type RetouchTool } from '../lib/retouchBrush'
+import { applyDewrinkle, applySpotHeal, applyStrayHairCleanup, type RetouchTool } from '../lib/retouchBrush'
 
 const MAX_UNDO = 25
 
@@ -77,6 +77,8 @@ export function RetouchDialog({ onClose }: { onClose: () => void }) {
     const str = strength / 100
     if (tool === 'heal') {
       applySpotHeal(ctx, x, y, brushSize, str)
+    } else if (tool === 'stray-hair') {
+      applyStrayHairCleanup(ctx, x, y, brushSize, str)
     } else {
       applyDewrinkle(ctx, x, y, brushSize, str * 0.78)
     }
@@ -180,7 +182,17 @@ export function RetouchDialog({ onClose }: { onClose: () => void }) {
                 setBrushSize(48)
               }}
             >
-              ≈ Là phẳng áo / Dọn phông nền
+              Là phẳng áo / Dọn nền
+            </button>
+            <button
+              type="button"
+              aria-pressed={tool === 'stray-hair'}
+              onClick={() => {
+                setTool('stray-hair')
+                setBrushSize(32)
+              }}
+            >
+              Xóa tóc con bay
             </button>
           </div>
 
@@ -259,7 +271,9 @@ export function RetouchDialog({ onClose }: { onClose: () => void }) {
           <span className="ai-note">
             {tool === 'heal'
               ? 'Bấm trực tiếp lên nốt mụn, vết thâm, hạt bụi để xóa tự nhiên giữ kết cấu da.'
-              : 'Quét dọc theo nếp nhăn áo vest/váy cưới hoặc vết gấp phông nền để làm phẳng.'}
+              : tool === 'stray-hair'
+                ? 'Quét nhẹ qua sợi tóc con bay dọc trán, má hoặc nền sáng để dọn sạch tự nhiên.'
+                : 'Quét dọc theo nếp nhăn áo vest/váy cưới hoặc vết gấp phông nền để làm phẳng.'}
           </span>
           <div style={{ flex: 1 }} />
           <button className="btn" disabled={saving} onClick={onClose}>

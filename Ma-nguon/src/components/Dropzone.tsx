@@ -22,8 +22,8 @@ const QUICK_WORKFLOWS = [
   },
   {
     icon: <IconSparkles size={18} />,
-    title: '116 Bộ Màu & 32 FX Trong Trẻo',
-    desc: 'Chỉnh màu nghệ thuật, cân sáng hàng loạt, Phóng lớn AI 2×/4×, xuất ZIP.',
+    title: '200+ Bộ Màu VIP & 32 FX Trong Trẻo',
+    desc: 'Phim cổ điển 35mm, Du lịch, Phong cảnh, HaldCLUT .png & Đèn 3D Relight.',
   },
 ]
 
@@ -61,7 +61,7 @@ export function Dropzone() {
       }}
     >
       <div className="dropzone__inner ictc-welcome">
-        <span className="ictc-welcome__pill">ICTC STUDIO PRO v2.0.0 · 116 BỘ MÀU · 32 FX TRONG TRẺO · DA SỨ HỒNG · AI 468 ĐIỂM</span>
+        <span className="ictc-welcome__pill">ICTC STUDIO PRO v3.0.0 · 200+ BỘ MÀU VIP & CỔ ĐIỂN · HALDCLUT .PNG · ĐÈN 3D RELIGHT AI</span>
         <div className="dropzone__icon">
           <IconImage />
         </div>

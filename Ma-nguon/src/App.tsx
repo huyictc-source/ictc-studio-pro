@@ -14,6 +14,7 @@ import { RetouchDialog } from './components/RetouchDialog'
 import { FaceAiDialog } from './components/FaceAiDialog'
 import { SkyReplaceDialog } from './components/SkyReplaceDialog'
 import { BokehDialog } from './components/BokehDialog'
+import { RelightDialog } from './components/RelightDialog'
 import { TemplatesDialog } from './components/TemplatesDialog'
 import { LicenseDialog } from './components/LicenseDialog'
 import { UpdateDialog } from './components/UpdateDialog'
@@ -59,6 +60,7 @@ export default function App() {
   const [idOpen, setIdOpen] = useState(false)
   const [skyOpen, setSkyOpen] = useState(false)
   const [bokehOpen, setBokehOpen] = useState(false)
+  const [relightOpen, setRelightOpen] = useState(false)
   const [tplOpen, setTplOpen] = useState(false)
   const [faceAiOpen, setFaceAiOpen] = useState(false)
   const [retouchOpen, setRetouchOpen] = useState(false)
@@ -123,6 +125,8 @@ export default function App() {
         setSplitCompare((current) => !current)
       } else if (event.key.toLowerCase() === 'j' && !mod && image) {
         setShowClipping((current) => !current)
+      } else if (event.key.toLowerCase() === 'r' && !mod && image) {
+        setRelightOpen(true)
       } else if (event.key === 'Escape') {
         setTab('adjust')
       }
@@ -210,6 +214,7 @@ export default function App() {
             onOpenIdPhoto={() => setIdOpen(true)}
             onOpenSky={() => setSkyOpen(true)}
             onOpenBokeh={() => setBokehOpen(true)}
+            onOpenRelight={() => setRelightOpen(true)}
             onOpenTemplates={() => setTplOpen(true)}
             onOpenRetouch={() => setRetouchOpen(true)}
           />
@@ -228,7 +233,7 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v2.0.0</span>
+              <span>ICTC Studio Pro v3.0.0</span>
               {image.isRaw && <span style={{ color: '#93c5fd', fontWeight: 600 }}>RAW</span>}
               <span>
                 {image.originalWidth} × {image.originalHeight} px
@@ -256,6 +261,7 @@ export default function App() {
               onOpenIdPhoto={() => setIdOpen(true)}
               onOpenSky={() => setSkyOpen(true)}
               onOpenBokeh={() => setBokehOpen(true)}
+              onOpenRelight={() => setRelightOpen(true)}
               onOpenTemplates={() => setTplOpen(true)}
               onOpenAiUpscale={() => setAiOpen(true)}
               onExport={openExport}
@@ -352,6 +358,7 @@ export default function App() {
       {idOpen && <IdPhotoDialog onClose={() => setIdOpen(false)} />}
       {skyOpen && <SkyReplaceDialog onClose={() => setSkyOpen(false)} />}
       {bokehOpen && <BokehDialog onClose={() => setBokehOpen(false)} />}
+      {relightOpen && <RelightDialog onClose={() => setRelightOpen(false)} />}
       {tplOpen && <TemplatesDialog onClose={() => setTplOpen(false)} />}
       {faceAiOpen && <FaceAiDialog onClose={() => setFaceAiOpen(false)} />}
       {retouchOpen && <RetouchDialog onClose={() => setRetouchOpen(false)} />}

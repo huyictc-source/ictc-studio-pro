@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useEditor } from '../state/editorStore'
-import { LOOKS, blendLook } from '../types/looks'
+import { LOOKS, blendLook, type Look } from '../types/looks'
 import { freshEdit } from '../types/edit'
 import { Renderer } from '../engine/Renderer'
-import { exportDimensions } from '../lib/export'
+import { downloadBlob, exportDimensions } from '../lib/export'
+import { loadUserLooks, parseUserPack, saveUserLooks, serializeUserPack } from '../lib/userPresets'
 
 const FAVORITES_KEY = 'sac-favorite-looks-v1'
-const THUMB_EDGE = 200
+const THUMB_EDGE = 180
 
 function loadFavorites(): string[] {
   try {
@@ -31,27 +32,68 @@ async function canvasToBlob(canvas: HTMLCanvasElement | OffscreenCanvas): Promis
   return await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.72 })
 }
 
+/** Measures median luminance & WB cast so Adaptive AI Look balances any photo before grading. */
+function measureAdaptiveOffset(bitmap: ImageBitmap): { exposure: number; temperature: number; tint: number } {
+  const w = 160
+  const h = Math.max(1, Math.round((w * bitmap.height) / Math.max(1, bitmap.width)))
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')
+  if (!ctx) return { exposure: 0, temperature: 0, tint: 0 }
+  ctx.drawImage(bitmap, 0, 0, w, h)
+  const px = ctx.getImageData(0, 0, w, h).data
+  const lums: number[] = []
+  let sr = 0, sg = 0, sb = 0, n = 0
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 128) continue
+    const l = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255
+    lums.push(l)
+    if (l > 0.12 && l < 0.92) {
+      sr += px[i]
+      sg += px[i + 1]
+      sb += px[i + 2]
+      n++
+    }
+  }
+  if (!lums.length) return { exposure: 0, temperature: 0, tint: 0 }
+  lums.sort((a, b) => a - b)
+  const median = lums[Math.floor(lums.length * 0.5)]
+  const exposure = Math.max(-0.9, Math.min(0.9, Math.log2(0.46 / Math.max(0.08, median)) * 0.45))
+  if (!n) return { exposure, temperature: 0, tint: 0 }
+  const mr = sr / n, mg = sg / n, mb = sb / n, avg = Math.max(20, (mr + mg + mb) / 3)
+  const temperature = Math.round(Math.max(-22, Math.min(22, ((mb - mr) / avg) * 38)))
+  const tint = Math.round(Math.max(-16, Math.min(16, ((mg - (mr + mb) / 2) / avg) * 34)))
+  return { exposure, temperature, tint }
+}
+
 export function LooksPanel() {
   const image = useEditor((s) => s.image)
   const commit = useEditor((s) => s.commit)
   const [family, setFamily] = useState('Tất cả')
   const [query, setQuery] = useState('')
   const [favorites, setFavorites] = useState<string[]>(loadFavorites)
+  const [userLooks, setUserLooks] = useState<Look[]>(loadUserLooks)
+  const [adaptive, setAdaptive] = useState(false)
   const [selected, setSelected] = useState('neutral')
   const [amount, setAmount] = useState(100)
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const thumbUrlsRef = useRef<string[]>([])
+  const packInputRef = useRef<HTMLInputElement>(null)
+
+  const allLooks = useMemo(() => [...LOOKS, ...userLooks], [userLooks])
 
   const families = useMemo(
-    () => ['Tất cả', 'Yêu thích', ...new Set(LOOKS.map((p) => p.family))],
+    () => ['Tất cả', 'Yêu thích', 'Của tôi', ...new Set(LOOKS.map((p) => p.family))],
     [],
   )
 
   const visibleLooks = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return LOOKS.filter((l) => {
+    return allLooks.filter((l) => {
       if (family === 'Yêu thích' && !favorites.includes(l.id)) return false
-      if (family !== 'Tất cả' && family !== 'Yêu thích' && l.family !== family) return false
+      if (family === 'Của tôi' && l.family !== 'Của tôi') return false
+      if (family !== 'Tất cả' && family !== 'Yêu thích' && family !== 'Của tôi' && l.family !== family) return false
       if (!q) return true
       return (
         l.name.toLowerCase().includes(q) ||
@@ -59,7 +101,12 @@ export function LooksPanel() {
         l.description.toLowerCase().includes(q)
       )
     })
-  }, [family, favorites, query])
+  }, [allLooks, family, favorites, query])
+
+  const adaptiveOffset = useMemo(
+    () => (image ? measureAdaptiveOffset(image.bitmap) : { exposure: 0, temperature: 0, tint: 0 }),
+    [image],
+  )
 
   useEffect(() => {
     setSelected('neutral')
@@ -70,18 +117,13 @@ export function LooksPanel() {
   }, [image])
 
   // Render thumbnails lazily for visible looks using ONE reusable WebGL2 Renderer.
-  // This avoids creating 60+ GPU contexts and keeps 69+ filters silky smooth.
   useEffect(() => {
     if (!image) return
-    const missing = visibleLooks.filter((l) => !thumbs[l.id])
+    const missing = visibleLooks.filter((l) => !thumbs[l.id]).slice(0, 48)
     if (missing.length === 0) return
 
     let cancelled = false
-    const { width, height } = exportDimensions(
-      image.bitmap.width,
-      image.bitmap.height,
-      THUMB_EDGE,
-    )
+    const { width, height } = exportDimensions(image.bitmap.width, image.bitmap.height, THUMB_EDGE)
     const canvas =
       typeof OffscreenCanvas !== 'undefined'
         ? new OffscreenCanvas(width, height)
@@ -109,7 +151,7 @@ export function LooksPanel() {
           setThumbs((prev) => (prev[look.id] ? prev : { ...prev, [look.id]: url }))
         }
       } catch {
-        /* ignore transient GPU loss on thumbnails */
+        /* ignore transient GPU loss */
       } finally {
         renderer?.dispose()
         const gl = canvas.getContext('webgl2') as WebGL2RenderingContext | null
@@ -129,6 +171,39 @@ export function LooksPanel() {
     }
   }, [])
 
+  // Keyboard Speed-Edit: '[' and ']' step through visible looks quickly
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!image) return
+      const target = e.target
+      if (target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable]')) return
+      if (e.key !== '[' && e.key !== ']') return
+      if (!visibleLooks.length) return
+      e.preventDefault()
+      const idx = visibleLooks.findIndex((l) => l.id === selected)
+      const nextIdx =
+        e.key === ']'
+          ? (idx + 1) % visibleLooks.length
+          : (idx - 1 + visibleLooks.length) % visibleLooks.length
+      apply(visibleLooks[nextIdx].id, amount)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [image, visibleLooks, selected, amount, adaptive, adaptiveOffset])
+
+  const buildBlended = (look: Look, value: number) => {
+    const res = blendLook(look, value)
+    if (adaptive && look.id !== 'neutral') {
+      res.adjustments = {
+        ...res.adjustments,
+        exposure: Math.max(-5, Math.min(5, res.adjustments.exposure + adaptiveOffset.exposure)),
+        temperature: Math.max(-100, Math.min(100, res.adjustments.temperature + adaptiveOffset.temperature)),
+        tint: Math.max(-100, Math.min(100, res.adjustments.tint + adaptiveOffset.tint)),
+      }
+    }
+    return res
+  }
+
   const toggleFavorite = (id: string, event: React.MouseEvent) => {
     event.stopPropagation()
     setFavorites((prev) => {
@@ -143,10 +218,42 @@ export function LooksPanel() {
   }
 
   const apply = (id: string, value = amount) => {
-    const look = LOOKS.find((p) => p.id === id)
+    const look = allLooks.find((p) => p.id === id)
     if (!look) return
     setSelected(id)
-    commit(blendLook(look, value), { kind: 'text', text: `${look.name} · ${value}%` })
+    commit(buildBlended(look, value), {
+      kind: 'text',
+      text: `${look.name} · ${value}%${adaptive && id !== 'neutral' ? ' (AI)' : ''}`,
+    })
+  }
+
+  const saveCurrentAsUserLook = () => {
+    if (!image) return
+    const name = window.prompt('Đặt tên cho bộ màu cá nhân của bạn:', `Màu Studio ${userLooks.length + 1}`)
+    if (!name?.trim()) return
+    const cur = useEditor.getState().edit
+    const newLook: Look = {
+      id: `user-${Date.now()}`,
+      name: name.trim(),
+      family: 'Của tôi',
+      description: 'Bộ màu cá nhân đã lưu tại máy',
+      color: '#7c3aed',
+      adjustments: { ...cur.adjustments },
+      grade: { ...cur.grade, secondaries: [] },
+    }
+    const next = [newLook, ...userLooks]
+    setUserLooks(next)
+    saveUserLooks(next)
+    setFamily('Của tôi')
+    setSelected(newLook.id)
+    useEditor.getState().notify({ kind: 'info', message: `Đã lưu bộ màu "${newLook.name}" vào mục Của tôi.` })
+  }
+
+  const deleteUserLook = (id: string, event: React.MouseEvent) => {
+    event.stopPropagation()
+    const next = userLooks.filter((l) => l.id !== id)
+    setUserLooks(next)
+    saveUserLooks(next)
   }
 
   return (
@@ -154,18 +261,40 @@ export function LooksPanel() {
       <div className="looks-head">
         <span className="eyebrow">ICTC / PRO COLOR LIBRARY</span>
         <h2>Kho Bộ Màu Pro</h2>
-        <p>{LOOKS.length} bộ màu chuyên nghiệp · {families.length - 2} thể loại.</p>
+        <p>{allLooks.length} bộ màu · {families.length - 3} thể loại · Phím [ / ] duyệt nhanh.</p>
       </div>
 
       <div className="looks-search">
         <input
           type="search"
           className="input looks-search__input"
-          placeholder="Tìm bộ màu (Phim, Hàn, CCD…)"
+          placeholder="Tìm màu (VIP, Cổ điển, Du lịch, Trong trẻo…)"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Tìm bộ màu"
         />
+      </div>
+
+      <div style={{ display: 'flex', gap: 4, marginBottom: 8, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className={`btn${adaptive ? ' btn--active' : ''}`}
+          style={{ height: 24, padding: '0 8px', fontSize: 10, flex: 1 }}
+          onClick={() => setAdaptive((v) => !v)}
+          title="Chế độ AI Adaptive Look (Evoto): tự cân sáng & cân bằng trắng theo từng ảnh trước khi áp bộ màu"
+        >
+          {adaptive ? '✓ AI Thích ứng: Bật' : 'AI Thích ứng: Tắt'}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          style={{ height: 24, padding: '0 8px', fontSize: 10 }}
+          disabled={!image}
+          onClick={saveCurrentAsUserLook}
+          title="Lưu toàn bộ thông số hiện tại thành Bộ màu cá nhân"
+        >
+          + Lưu màu
+        </button>
       </div>
 
       <div className="family-list">
@@ -175,10 +304,65 @@ export function LooksPanel() {
             className={family === f ? 'selected' : ''}
             onClick={() => setFamily(f)}
           >
-            {f === 'Yêu thích' ? `★ ${f}${favorites.length ? ` (${favorites.length})` : ''}` : f}
+            {f === 'Yêu thích'
+              ? `★ ${f}${favorites.length ? ` (${favorites.length})` : ''}`
+              : f === 'Của tôi'
+                ? `${f}${userLooks.length ? ` (${userLooks.length})` : ''}`
+                : f}
           </button>
         ))}
       </div>
+
+      {family === 'Của tôi' && (
+        <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+          <button
+            type="button"
+            className="btn"
+            style={{ height: 24, padding: '0 8px', fontSize: 10, flex: 1 }}
+            disabled={userLooks.length === 0}
+            onClick={() =>
+              downloadBlob(
+                new Blob([serializeUserPack(userLooks)], { type: 'application/json' }),
+                'ICTC-My-Presets.ictc-pack.json',
+              )
+            }
+          >
+            Xuất gói .json
+          </button>
+          <button
+            type="button"
+            className="btn"
+            style={{ height: 24, padding: '0 8px', fontSize: 10, flex: 1 }}
+            onClick={() => packInputRef.current?.click()}
+          >
+            Nhập gói .json
+          </button>
+          <input
+            ref={packInputRef}
+            type="file"
+            hidden
+            accept=".json"
+            onChange={async (e) => {
+              const f = e.target.files?.[0]
+              if (f) {
+                try {
+                  const imported = parseUserPack(await f.text())
+                  const next = [...imported, ...userLooks]
+                  setUserLooks(next)
+                  saveUserLooks(next)
+                  useEditor.getState().notify({ kind: 'info', message: `Đã nhập ${imported.length} bộ màu cá nhân.` })
+                } catch (err) {
+                  useEditor.getState().notify({
+                    kind: 'error',
+                    message: err instanceof Error ? err.message : 'Không đọc được gói màu.',
+                  })
+                }
+              }
+              e.target.value = ''
+            }}
+          />
+        </div>
+      )}
 
       <div className="look-strength">
         <label htmlFor="look-strength">
@@ -195,9 +379,11 @@ export function LooksPanel() {
             const v = +e.target.value
             setAmount(v)
             if (image) {
-              const look = LOOKS.find((l) => l.id === selected)!
-              useEditor.getState().startEdit()
-              useEditor.setState((s) => ({ edit: { ...s.edit, ...blendLook(look, v) } }))
+              const look = allLooks.find((l) => l.id === selected)
+              if (look) {
+                useEditor.getState().startEdit()
+                useEditor.setState((s) => ({ edit: { ...s.edit, ...buildBlended(look, v) } }))
+              }
             }
           }}
           onPointerUp={() => useEditor.getState().endEdit()}
@@ -209,13 +395,16 @@ export function LooksPanel() {
         <p className="looks-empty">
           {family === 'Yêu thích'
             ? 'Chưa có bộ màu yêu thích. Bấm biểu tượng ★ trên thẻ màu để lưu nhanh.'
-            : 'Không tìm thấy bộ màu phù hợp.'}
+            : family === 'Của tôi'
+              ? 'Chưa có bộ màu cá nhân. Chỉnh ảnh rồi bấm "+ Lưu màu" ở trên.'
+              : 'Không tìm thấy bộ màu phù hợp.'}
         </p>
       ) : (
         <div className="look-grid">
           {visibleLooks.map((l) => {
             const isFav = favorites.includes(l.id)
-            const idx = LOOKS.indexOf(l)
+            const isUser = l.family === 'Của tôi'
+            const idx = allLooks.indexOf(l)
             return (
               <div
                 key={l.id}
@@ -244,11 +433,11 @@ export function LooksPanel() {
                     <button
                       type="button"
                       className={`look-fav${isFav ? ' look-fav--on' : ''}`}
-                      title={isFav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
-                      aria-label={isFav ? `Bỏ yêu thích ${l.name}` : `Yêu thích ${l.name}`}
-                      onClick={(e) => toggleFavorite(l.id, e)}
+                      title={isUser ? 'Xóa bộ màu cá nhân' : isFav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
+                      aria-label={isUser ? `Xóa ${l.name}` : isFav ? `Bỏ yêu thích ${l.name}` : `Yêu thích ${l.name}`}
+                      onClick={(e) => (isUser ? deleteUserLook(l.id, e) : toggleFavorite(l.id, e))}
                     >
-                      {isFav ? '★' : '☆'}
+                      {isUser ? '×' : isFav ? '★' : '☆'}
                     </button>
                   )}
                 </div>
@@ -261,7 +450,7 @@ export function LooksPanel() {
       )}
 
       <p className="looks-note">
-        Bộ màu đa tầng độc lập (Curve + Calibration + Wheels + HSL + Glow/Halation), xử lý 100% tại máy.
+        200+ bộ màu đa tầng độc lập (Color Density + Film Print 2383 + Curve + Calibration + HSL), xử lý 100% tại máy.
       </p>
     </aside>
   )

@@ -133,4 +133,24 @@ describe('pipeline de color', () => {
     // ruido añadido es diminuto.
     expect(region.deviation).toBeLessThan(15)
   })
+
+  test('la densidad de color sustractiva profundiza los tonos saturados sin recortar', async () => {
+    const bitmap = await colorWheel()
+    const base = await render(bitmap, edit(bitmap))
+    const dense = await render(bitmap, edit(bitmap, { colorDensity: 80 }))
+    // Los colores vivos pierden brillo artificial y ganan profundidad fílmica
+    const lBase = luminance(pixelAtFraction(base, 0.75, 0.5))
+    const lDense = luminance(pixelAtFraction(dense, 0.75, 0.5))
+    expect(lDense).toBeLessThan(lBase)
+  })
+
+  test('la impresión fílmica 2383 comprime suavemente las luces y profundiza las sombras', async () => {
+    const bitmap = await grayRamp()
+    const base = await render(bitmap, edit(bitmap))
+    const printed = await render(bitmap, edit(bitmap, { filmPrint: 80 }))
+    expect(luminance(pixelAtFraction(printed, 0.15, 0.5))).toBeLessThan(
+      luminance(pixelAtFraction(base, 0.15, 0.5)),
+    )
+    expect(luminance(pixelAtFraction(printed, 0.85, 0.5))).toBeGreaterThan(180)
+  })
 })

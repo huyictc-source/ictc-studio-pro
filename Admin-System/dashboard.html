@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ICTC Studio Pro — Quản Trị Bản Quyền & Thống Kê Người Dùng</title>
+  <style>
+    :root{--bg:#0b0c0f;--surface:#121418;--card:#181b21;--border:#232730;--text:#f1f3f8;--muted:#939cad;--accent:#3b82f6;--green:#22c55e;--red:#ef4444;--amber:#f59e0b}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:13px/1.5 'Segoe UI',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+    header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap}
+    .logo{background:var(--accent);color:#fff;font-weight:800;padding:4px 8px;border-radius:6px;font-size:12px}
+    h1{font-size:15px;margin:0;font-weight:700}.spacer{flex:1}
+    main{max-width:1280px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:18px}
+    .config-bar{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:8px}
+    input,select{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:12px}
+    button{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer}
+    button:hover{border-color:#3b4252}.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn-danger{color:#fecaca;border-color:#7f1d1d;background:#2b1517}
+    .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    .kpi{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px}
+    .kpi small{color:var(--muted);display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px}.kpi strong{font-size:26px;display:block;margin-top:4px}
+    .panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+    .panel-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card);gap:10px;flex-wrap:wrap}
+    .panel-head h2{margin:0;font-size:13px;font-weight:600}
+    .form-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:14px 16px;border-bottom:1px solid var(--border)}
+    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);font-size:12px}
+    th{color:var(--muted);font-weight:600;background:#101216}
+    .badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:600}
+    .b-active{background:#122b1d;color:#86efac;border:1px solid #1e5635}.b-revoked{background:#331719;color:#fecaca;border:1px solid #7f1d1d}
+    .b-online{background:#122b1d;color:#4ade80}.b-offline{background:#1d2129;color:var(--muted)}
+    .mono{font-family:Consolas,monospace;font-size:11.5px;color:#93c5fd}
+    .bars{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+    .bar-row{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;font-size:12px}
+    .bar-track{height:10px;background:var(--bg);border-radius:4px;overflow:hidden}.bar-fill{height:100%;background:var(--accent)}
+    #status{font-size:12px;color:var(--muted)}
+    @media(max-width:900px){.kpis,.form-grid,.config-bar{grid-template-columns:1fr 1fr}}
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo">IC</span>
+    <h1>ICTC Studio Pro — Trung Tâm Quản Trị Bản Quyền & Thống Kê (Cấp độ 2)</h1>
+    <span class="spacer"></span>
+    <span id="status">Chưa kết nối Supabase</span>
+    <button class="btn-primary" onclick="loadAll()">Làm mới dữ liệu</button>
+  </header>
+
+  <main>
+    <div class="config-bar">
+      <input id="sbUrl" placeholder="Supabase Project URL (ví dụ: https://xxxx.supabase.co)" />
+      <input id="sbKey" type="password" placeholder="Supabase service_role secret key (chỉ lưu tại trình duyệt Admin)" />
+      <button class="btn-primary" onclick="saveConfig()">Kết nối & Tải dữ liệu</button>
+    </div>
+
+    <section class="kpis">
+      <div class="kpi"><small>Tổng khách hàng / Key</small><strong id="kLicenses">0</strong></div>
+      <div class="kpi"><small>Máy đang Online (15 phút)</small><strong id="kOnline" style="color:var(--green)">0</strong></div>
+      <div class="kpi"><small>Tổng máy đã kích hoạt</small><strong id="kDevices">0</strong></div>
+      <div class="kpi"><small>Lượt hoạt động (7 ngày)</small><strong id="kEvents">0</strong></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>1. Cấp Mã Bản Quyền Mới (License Key) & Quản Lý Khách Hàng</h2>
+        <button onclick="document.getElementById('fKey').value=genKey()">Tạo mã ngẫu nhiên</button>
+      </div>
+      <div class="form-grid">
+        <input id="fKey" placeholder="Mã Key (tự tạo nếu trống)" />
+        <input id="fName" placeholder="Tên khách hàng *" />
+        <input id="fStudio" placeholder="Tên Studio / Công ty" />
+        <input id="fPhone" placeholder="Số điện thoại" />
+        <select id="fPlan">
+          <option value="pro">Gói Pro (2 máy)</option>
+          <option value="studio">Gói Studio (5 máy)</option>
+          <option value="lifetime">Vĩnh viễn (3 máy)</option>
+          <option value="trial">Dùng thử (1 máy)</option>
+        </select>
+        <button class="btn-primary" onclick="createLicense()">+ Cấp Key mới</button>
+      </div>
+      <div style="overflow:auto">
+        <table>
+          <thead><tr><th>Mã Bản Quyền</th><th>Khách hàng / Studio</th><th>SĐT</th><th>Gói</th><th>Giới hạn</th><th>Trạng thái</th><th>Hành động</th></tr></thead>
+          <tbody id="tblLicenses"><tr><td colspan="7" style="color:var(--muted)">Hãy nhập URL và Service Key của Supabase ở trên để bắt đầu.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>2. Ai Đang Dùng Phần Mềm (Danh Sách Thiết Bị Trực Tuyến)</h2></div>
+      <div style="overflow:auto">
+        <table>
+          <thead><tr><th>Trạng thái</th><th>Khách hàng / Key</th><th>Tên máy tính</th><th>Hệ điều hành</th><th>Phiên bản</th><th>Hoạt động gần nhất</th><th>Hành động</th></tr></thead>
+          <tbody id="tblDevices"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>3. Thống Kê Tính Năng Được Dùng Nhiều Nhất</h2></div>
+      <div class="bars" id="eventBars"></div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id)
+    $('sbUrl').value = localStorage.getItem('ictc_sb_url') || ''
+    $('sbKey').value = localStorage.getItem('ictc_sb_key') || ''
+
+    function genKey() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+      const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
+      return `ICTC-${seg()}-${seg()}-${seg()}`
+    }
+
+    function saveConfig() {
+      localStorage.setItem('ictc_sb_url', $('sbUrl').value.trim().replace(/\/$/, ''))
+      localStorage.setItem('ictc_sb_key', $('sbKey').value.trim())
+      loadAll()
+    }
+
+    async function api(path, opts = {}) {
+      const url = localStorage.getItem('ictc_sb_url')
+      const key = localStorage.getItem('ictc_sb_key')
+      if (!url || !key) throw new Error('Chưa nhập Supabase URL hoặc Service Role Key.')
+      const res = await fetch(`${url}/rest/v1/${path}`, {
+        ...opts,
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+          ...(opts.headers || {}),
+        },
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`)
+      return res.status === 204 ? null : res.json()
+    }
+
+    async function loadAll() {
+      try {
+        $('status').textContent = 'Đang tải…'
+        const [licenses, devices, events] = await Promise.all([
+          api('licenses?select=*&order=created_at.desc&limit=200'),
+          api('device_activations?select=*,licenses(license_key,customer_name,studio_name)&order=last_seen_at.desc&limit=200'),
+          api('usage_events?select=event_type,created_at&order=created_at.desc&limit=1000'),
+        ])
+
+        const now = Date.now()
+        const onlineCount = devices.filter((d) => !d.is_blocked && now - new Date(d.last_seen_at).getTime() < 15 * 60 * 1000).length
+        $('kLicenses').textContent = licenses.length
+        $('kOnline').textContent = onlineCount
+        $('kDevices').textContent = devices.length
+        $('kEvents').textContent = events.length
+
+        $('tblLicenses').innerHTML = licenses.map((l) => `
+          <tr>
+            <td class="mono">${l.license_key} <button style="padding:2px 6px;font-size:10px" onclick="navigator.clipboard.writeText('${l.license_key}')">Copy</button></td>
+            <td><strong>${l.customer_name}</strong><br><small style="color:var(--muted)">${l.studio_name || ''}</small></td>
+            <td>${l.phone || '—'}</td>
+            <td>${l.plan.toUpperCase()}</td>
+            <td>${l.max_devices} máy</td>
+            <td><span class="badge ${l.status === 'active' ? 'b-active' : 'b-revoked'}">${l.status === 'active' ? 'Đang hoạt động' : 'Đã khóa'}</span></td>
+            <td>
+              <button onclick="toggleLicense('${l.id}','${l.status === 'active' ? 'revoked' : 'active'}')">
+                ${l.status === 'active' ? 'Khóa Key' : 'Mở khóa'}
+              </button>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="7">Chưa có mã bản quyền nào.</td></tr>'
+
+        $('tblDevices').innerHTML = devices.map((d) => {
+          const mins = Math.round((now - new Date(d.last_seen_at).getTime()) / 60000)
+          const online = !d.is_blocked && mins < 15
+          return `
+            <tr>
+              <td><span class="badge ${online ? 'b-online' : 'b-offline'}">${online ? '● Online' : `${mins} phút trước`}</span></td>
+              <td><strong>${d.licenses?.customer_name || '—'}</strong><br><span class="mono">${d.licenses?.license_key || ''}</span></td>
+              <td>${d.machine_name || d.hwid.slice(0, 12)}</td>
+              <td>${d.os_info || '—'}</td>
+              <td>v${d.app_version || '—'}</td>
+              <td>${new Date(d.last_seen_at).toLocaleString('vi-VN')}</td>
+              <td><button class="btn-danger" onclick="removeDevice('${d.id}')">Gỡ máy</button></td>
+            </tr>`
+        }).join('') || '<tr><td colspan="7">Chưa có thiết bị nào kích hoạt.</td></tr>'
+
+        const counts = {}
+        for (const e of events) counts[e.event_type] = (counts[e.event_type] || 0) + 1
+        const entries = Object.entries(counts).sort((a, b) => b[1] - a[1])
+        const max = entries[0]?.[1] || 1
+        $('eventBars').innerHTML = entries.map(([k, v]) => `
+          <div class="bar-row">
+            <span>${k}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.round((v / max) * 100)}%"></div></div>
+            <strong style="text-align:right">${v}</strong>
+          </div>`).join('') || '<p style="color:var(--muted);margin:0">Chưa có sự kiện nào.</p>'
+
+        $('status').textContent = `Đã kết nối · Cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}`
+      } catch (err) {
+        $('status').textContent = 'Lỗi: ' + err.message
+      }
+    }
+
+    async function createLicense() {
+      const name = $('fName').value.trim()
+      if (!name) return alert('Hãy nhập tên khách hàng.')
+      const plan = $('fPlan').value
+      const maxMap = { trial: 1, pro: 2, studio: 5, lifetime: 3 }
+      const key = $('fKey').value.trim().toUpperCase() || genKey()
+      await api('licenses', {
+        method: 'POST',
+        body: JSON.stringify({
+          license_key: key,
+          customer_name: name,
+          studio_name: $('fStudio').value.trim(),
+          phone: $('fPhone').value.trim(),
+          plan,
+          max_devices: maxMap[plan] || 2,
+          status: 'active',
+        }),
+      })
+      $('fKey').value = ''; $('fName').value = ''; $('fStudio').value = ''; $('fPhone').value = ''
+      loadAll()
+    }
+
+    async function toggleLicense(id, status) {
+      await api(`licenses?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+      loadAll()
+    }
+
+    async function removeDevice(id) {
+      if (!confirm('Gỡ thiết bị này khỏi mã bản quyền?')) return
+      await api(`device_activations?id=eq.${id}`, { method: 'DELETE' })
+      loadAll()
+    }
+
+    if ($('sbUrl').value && $('sbKey').value) loadAll()
+  </script>
+</body>
+</html>

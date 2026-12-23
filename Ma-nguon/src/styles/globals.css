@@ -1,0 +1,1462 @@
+:root {
+  --bg: #fbfbfa;
+  --surface: #ffffff;
+  --canvas-bg: #f2f1ef;
+  --border: #e6e4e0;
+  --border-strong: #d4d1cb;
+  --text: #1c1b19;
+  --text-muted: #78746c;
+  --text-faint: #a5a099;
+  --accent: #1c1b19;
+  --danger: #b4442e;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --panel-width: 320px;
+  --topbar-height: 56px;
+  --shadow-sm: 0 1px 2px rgba(28, 27, 25, 0.06);
+  --shadow-md: 0 8px 30px rgba(28, 27, 25, 0.1);
+  --font: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────────── */
+
+.app {
+  display: grid;
+  grid-template-rows: var(--topbar-height) 1fr;
+  height: 100%;
+  overflow: hidden;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 1fr var(--panel-width);
+  min-height: 0;
+}
+
+/* ── Top bar ────────────────────────────────────────────────────────────── */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar__brand {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin-right: 6px;
+  user-select: none;
+}
+
+.topbar__name {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.topbar__file {
+  font-size: 13px;
+  color: var(--text-muted);
+  max-width: 26ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar__spacer {
+  flex: 1;
+}
+
+.language {
+  height: 34px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  appearance: none;
+  text-align: center;
+}
+
+.language:hover {
+  background: var(--canvas-bg);
+  color: var(--text);
+}
+
+.topbar__loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.spinner {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--border-strong);
+  border-top-color: var(--text-muted);
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2s;
+  }
+}
+
+.topbar__group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  transition: background 120ms ease;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--canvas-bg);
+}
+
+.btn--icon {
+  width: 34px;
+  padding: 0;
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: #35322d;
+}
+
+.btn--active {
+  background: var(--canvas-bg);
+}
+
+.btn svg {
+  display: block;
+}
+
+/* ── Canvas ─────────────────────────────────────────────────────────────── */
+
+.stage {
+  position: relative;
+  background: var(--canvas-bg);
+  overflow: hidden;
+  min-width: 0;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+
+.stage__canvas {
+  display: block;
+  /* No max-width here: it would override the inline width once the photo is
+     zoomed past the viewport, clamping width while height kept growing. The fit
+     calculation already keeps zoom 1 inside the stage, and beyond that the
+     overflow is meant to be clipped by .stage. */
+  box-shadow: var(--shadow-md);
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.stage__canvas--grabbing {
+  cursor: grabbing;
+}
+
+.stage__hud {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  transition: opacity 160ms ease;
+  pointer-events: none;
+}
+
+.stage:hover .stage__hud,
+.stage__hud--visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.stage__zoom {
+  min-width: 52px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.stage__badge {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(28, 27, 25, 0.85);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* ── Dropzone ───────────────────────────────────────────────────────────── */
+
+.dropzone {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.dropzone__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 420px;
+  padding: 56px 40px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.dropzone--over .dropzone__inner {
+  border-color: var(--accent);
+  background: #fff;
+}
+
+.dropzone__icon {
+  color: var(--text-faint);
+  margin-bottom: 10px;
+}
+
+.dropzone__title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dropzone__hint {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.dropzone__formats {
+  margin-top: 18px;
+  font-size: 11px;
+  color: var(--text-faint);
+  letter-spacing: 0.04em;
+}
+
+/* ── Crop overlay ───────────────────────────────────────────────────────── */
+
+.crop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  /* Only the frame and its handles take pointers; the rest of the stage is inert
+     while cropping, so a stray drag cannot pan the photo out from under it. */
+  pointer-events: none;
+}
+
+.crop__frame {
+  position: absolute;
+  pointer-events: auto;
+  outline: 1px solid rgba(255, 255, 255, 0.9);
+  /* The classic trick: one enormous shadow dims everything outside the frame. */
+  box-shadow: 0 0 0 9999px rgba(28, 27, 25, 0.5);
+  touch-action: none;
+}
+
+.crop__grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.crop__frame--active .crop__grid,
+.crop__frame:hover .crop__grid {
+  opacity: 1;
+}
+
+.crop__grid span {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.crop__grid span:nth-child(1),
+.crop__grid span:nth-child(2) {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.crop__grid span:nth-child(1) {
+  left: 33.333%;
+}
+
+.crop__grid span:nth-child(2) {
+  left: 66.666%;
+}
+
+.crop__grid span:nth-child(3),
+.crop__grid span:nth-child(4) {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.crop__grid span:nth-child(3) {
+  top: 33.333%;
+}
+
+.crop__grid span:nth-child(4) {
+  top: 66.666%;
+}
+
+.crop__corner,
+.crop__edge {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* Corners are drawn as brackets sitting just inside the frame. */
+.crop__corner {
+  width: 22px;
+  height: 22px;
+  /* A generous invisible margin makes them catchable with a fingertip. */
+  padding: 11px;
+  box-sizing: content-box;
+}
+
+.crop__corner::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+}
+
+.crop__corner--nw {
+  left: -11px;
+  top: -11px;
+}
+.crop__corner--nw::after {
+  left: 11px;
+  top: 11px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.crop__corner--ne {
+  right: -11px;
+  top: -11px;
+}
+.crop__corner--ne::after {
+  right: 11px;
+  top: 11px;
+  border-left: none;
+  border-bottom: none;
+}
+
+.crop__corner--se {
+  right: -11px;
+  bottom: -11px;
+}
+.crop__corner--se::after {
+  right: 11px;
+  bottom: 11px;
+  border-left: none;
+  border-top: none;
+}
+
+.crop__corner--sw {
+  left: -11px;
+  bottom: -11px;
+}
+.crop__corner--sw::after {
+  left: 11px;
+  bottom: 11px;
+  border-right: none;
+  border-top: none;
+}
+
+.crop__edge--n,
+.crop__edge--s {
+  left: 22px;
+  right: 22px;
+  height: 22px;
+}
+
+.crop__edge--n {
+  top: -11px;
+}
+.crop__edge--s {
+  bottom: -11px;
+}
+
+.crop__edge--e,
+.crop__edge--w {
+  top: 22px;
+  bottom: 22px;
+  width: 22px;
+}
+
+.crop__edge--w {
+  left: -11px;
+}
+.crop__edge--e {
+  right: -11px;
+}
+
+/* ── Panel ──────────────────────────────────────────────────────────────── */
+
+.panel-host {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  min-height: 0;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 8px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Four tabs in a 320px column: the icon is the anchor and the word is allowed
+   to give way before the row does. */
+.tabs__tab {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--text-muted);
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.tabs__tab svg {
+  flex: none;
+}
+
+.tabs__tab:hover {
+  background: var(--canvas-bg);
+}
+
+.tabs__tab[aria-pressed='true'] {
+  background: var(--canvas-bg);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.panel__scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 0 20px;
+}
+
+.panel__footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+}
+
+.panel__footer .btn {
+  flex: 1;
+}
+
+.group {
+  padding: 12px 16px 4px;
+}
+
+.group + .group {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  padding-top: 16px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.chip:hover {
+  background: var(--canvas-bg);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Chips with a delete affordance need a wrapper to hang it off. */
+.chip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.chip-wrap:hover .chip__remove,
+.chip__remove:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.chip__remove {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--text);
+  color: #fff;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.chip--ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-style: dashed;
+  color: var(--text-faint);
+}
+
+.preset-form {
+  display: flex;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.input::placeholder {
+  color: var(--text-faint);
+}
+
+/* ── History ────────────────────────────────────────────────────────────── */
+
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.history__step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  text-align: left;
+  color: var(--text-muted);
+  transition: background 100ms ease, color 100ms ease;
+}
+
+.history__step:hover {
+  background: var(--canvas-bg);
+}
+
+.history__step[aria-current='step'] {
+  background: var(--canvas-bg);
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Steps ahead of the pointer are still reachable, just visibly spent. */
+.history__step--undone {
+  color: var(--text-faint);
+}
+
+.history__step--undone .history__dot {
+  background: transparent;
+  border-color: var(--border-strong);
+}
+
+.history__dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--text-faint);
+  background: var(--text-faint);
+}
+
+.history__step[aria-current='step'] .history__dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(28, 27, 25, 0.1);
+}
+
+/* The line joining the dots into a timeline. */
+.history li + li .history__step::before {
+  content: '';
+  position: absolute;
+  left: 11.5px;
+  top: -6px;
+  width: 1px;
+  height: 12px;
+  background: var(--border);
+}
+
+.history__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel__row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.panel__row .btn {
+  flex: 1;
+  color: var(--text-muted);
+}
+
+.panel__note {
+  padding: 4px 16px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.group__title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin-bottom: 10px;
+}
+
+.panel__empty {
+  padding: 40px 24px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-faint);
+}
+
+/* ── Slider ─────────────────────────────────────────────────────────────── */
+
+.slider {
+  padding: 5px 0 9px;
+}
+
+.slider__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 5px;
+}
+
+.slider__label {
+  font-size: 13px;
+  color: var(--text);
+  cursor: default;
+  user-select: none;
+}
+
+.slider__value {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: none;
+  padding: 1px 3px;
+  border-radius: 3px;
+}
+
+.slider--modified .slider__value {
+  color: var(--text);
+  background: var(--canvas-bg);
+}
+
+.slider__track {
+  position: relative;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.slider__rail {
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.slider__fill {
+  position: absolute;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text-faint);
+}
+
+.slider--modified .slider__fill {
+  background: var(--accent);
+}
+
+.slider__thumb {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+  transition: transform 100ms ease, border-color 100ms ease;
+}
+
+.slider--modified .slider__thumb {
+  border-color: var(--accent);
+}
+
+.slider__track:hover .slider__thumb,
+.slider--dragging .slider__thumb {
+  transform: scale(1.18);
+}
+
+/* ── Notice ─────────────────────────────────────────────────────────────── */
+
+.notice {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(420px, calc(100vw - 40px));
+  padding: 11px 12px 11px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.notice--error {
+  border-color: #e8c5bc;
+  color: var(--danger);
+}
+
+.notice__close {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  padding: 2px;
+}
+
+/* ── Dialog ─────────────────────────────────────────────────────────────── */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(28, 27, 25, 0.28);
+}
+
+.dialog {
+  width: min(400px, 100%);
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.dialog__head {
+  padding: 18px 20px 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dialog__body {
+  padding: 0 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dialog__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.field__note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.segmented {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--canvas-bg);
+  border-radius: var(--radius-sm);
+}
+
+.segmented button {
+  flex: 1;
+  height: 30px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
+
+.range {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.dialog__meta {
+  font-size: 12px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Grading: wheels ────────────────────────────────────────────────────── */
+
+.wheels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+  padding: 2px 0 8px;
+}
+
+.wheel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+
+.wheel__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: center;
+  transition: color 120ms ease;
+}
+
+.wheel--modified .wheel__label {
+  color: var(--text);
+}
+
+.wheel__label:disabled {
+  opacity: 1;
+}
+
+/* The hue ring runs anticlockwise from red at three o'clock, which is where the
+   maths in types/grade puts it; saturation falls off to neutral at the middle. */
+.wheel__disc {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  cursor: crosshair;
+  touch-action: none;
+  background:
+    radial-gradient(circle at 50% 50%, #ffffff 0%, rgba(255, 255, 255, 0) 74%),
+    conic-gradient(
+      from 90deg,
+      #ff3b30 0deg,
+      #ff3bd8 60deg,
+      #3b5bff 120deg,
+      #3bd8ff 180deg,
+      #3bff6e 240deg,
+      #e8ff3b 300deg,
+      #ff3b30 360deg
+    );
+}
+
+.wheel__handle {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1.5px solid var(--text);
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+}
+
+.wheel--dragging .wheel__handle {
+  transform: scale(1.15);
+}
+
+.wheel__master {
+  position: relative;
+  height: 18px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.wheel__rail,
+.wheel__fill {
+  position: absolute;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+}
+
+.wheel__rail {
+  left: 0;
+  right: 0;
+  background: var(--border);
+}
+
+.wheel__fill {
+  background: var(--accent);
+}
+
+.wheel__knob {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+}
+
+/* ── Grading: curves ────────────────────────────────────────────────────── */
+
+.group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.group__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.group__action:hover:not(:disabled) {
+  background: var(--canvas-bg);
+  color: var(--text);
+}
+
+.segmented--curve {
+  margin: 8px 0 10px;
+}
+
+/* A dot under a channel that has been drawn on, so a curve hiding behind an
+   unselected tab still announces itself. */
+.segmented__marked::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.segmented button {
+  position: relative;
+}
+
+.curve__plot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.curve__hint {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+
+/* ── Scopes ─────────────────────────────────────────────────────────────── */
+
+.scopes {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: min(292px, calc(100% - 28px));
+  padding: 8px;
+  border-radius: var(--radius);
+  background: rgba(15, 15, 17, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-md);
+  color: #f4f3f1;
+  user-select: none;
+}
+
+.scopes__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.segmented--dark {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.segmented--dark button {
+  height: 24px;
+  padding: 0 2px;
+  font-size: 11px;
+  color: rgba(244, 243, 241, 0.6);
+}
+
+.segmented--dark button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  box-shadow: none;
+}
+
+.scopes__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  color: rgba(244, 243, 241, 0.6);
+}
+
+.scopes__close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.scopes__plot {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.scopes__meta {
+  margin: 6px 2px 1px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(244, 243, 241, 0.55);
+}
+
+/* ── Secondaries ────────────────────────────────────────────────────────── */
+
+.segmented--tabs {
+  margin: 10px 16px 4px;
+}
+
+.group__subtitle {
+  margin: 14px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.chips--single {
+  margin-top: 8px;
+}
+
+.chip--muted {
+  opacity: 0.5;
+}
+
+.chip--compact {
+  height: 26px;
+  padding: 0 9px;
+  gap: 5px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+}
+
+/* The eyedropper stays lit while it is armed, because the next tap on the photo
+   will do something other than what a tap normally does. */
+.chip--armed {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ── Power window ───────────────────────────────────────────────────────── */
+
+.window {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Only the frame and its handles take pointers, so the rest of the photograph
+     can still be panned and zoomed while a window is on screen. */
+  pointer-events: none;
+}
+
+.window__frame {
+  position: absolute;
+  pointer-events: auto;
+  cursor: move;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.45);
+  touch-action: none;
+}
+
+.window__frame--active {
+  border-color: #fff;
+}
+
+/* Where the matte begins to fall away. Dashed, so it is never mistaken for the
+   edge of the window itself. */
+.window__feather {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+}
+
+.window__corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.45);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.window__stem {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 1px;
+  height: 22px;
+  margin: -22px 0 0 -0.5px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.3);
+  pointer-events: none;
+}
+
+.window__rotate {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin: -29px 0 0 -7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.45);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────────── */
+
+@media (max-width: 820px) {
+  :root {
+    --topbar-height: 52px;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+
+  .panel-host {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    max-height: min(52vh, 420px);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .topbar__file {
+    display: none;
+  }
+
+  .btn--wide-only {
+    display: none;
+  }
+
+  .slider__track {
+    height: 30px;
+  }
+
+  /* Steps are a touch target on a phone, not just a line of text. */
+  .history__step {
+    min-height: 44px;
+    padding: 8px;
+  }
+
+  .history li + li .history__step::before {
+    height: 16px;
+    top: -8px;
+  }
+
+  .chip,
+  .tabs__tab {
+    height: 36px;
+  }
+
+  /* Two wheels abreast is already tight on a phone; four would be unusable.
+     The disc is capped so a full-width panel does not turn each one into a
+     dinner plate and push the curves off the bottom of the screen. */
+  .wheels {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 18px;
+  }
+
+  .wheel__disc {
+    width: 100%;
+    max-width: 132px;
+    margin: 0 auto;
+  }
+
+  .wheel__handle,
+  .wheel__knob {
+    width: 15px;
+    height: 15px;
+    margin: -7.5px 0 0 -7.5px;
+  }
+
+  .wheel__master {
+    height: 26px;
+  }
+
+  .scopes {
+    top: 10px;
+    right: 10px;
+    left: 10px;
+    width: auto;
+  }
+
+  /* Fingers need more to hold on to than a mouse pointer does. */
+  .window__corner,
+  .window__rotate {
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+  }
+
+  .window__rotate {
+    margin-top: -32px;
+  }
+
+  .slider__thumb {
+    width: 18px;
+    height: 18px;
+    margin-left: -9px;
+  }
+
+  .stage__hud {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .notice {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    max-width: none;
+  }
+}
+

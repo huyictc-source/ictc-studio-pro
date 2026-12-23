@@ -1,0 +1,18 @@
+# Build artifacts, binaries & caches
+node_modules/
+Ma-nguon/node_modules/
+Ma-nguon/dist/
+Ma-nguon/release/
+Ma-nguon/.vitest-attachments/
+Bo-cai-dat/
+Chuong-trinh/
+
+# Local secrets & runtime configs (keep templates, ignore real keys if placed outside)
+*.local.json
+.env
+.env.*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

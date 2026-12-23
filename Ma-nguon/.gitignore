@@ -1,0 +1,13 @@
+node_modules
+dist
+.DS_Store
+*.local
+tsconfig.tsbuildinfo
+
+# Artefactos que vitest escribe cuando una prueba falla
+.vitest-attachments
+tests/__screenshots__
+
+release/
+vendor/
+third-party-licenses/

@@ -1,0 +1,33 @@
+ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v2.0.0 (SWISS FLAT DARKROOM & AUTO-UPDATE)
+KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN QUYỀN CẤP ĐỘ 2
+
+1. FILE CÀI ĐẶT CHUẨN WINDOWS x64 (SemVer + Arch):
+   Bo-cai-dat\ICTC-Studio-Pro-2.0.0-win-x64-Setup.exe
+
+2. BẢN CHẠY NGAY (PORTABLE, KHÔNG CẦN CÀI):
+   Chuong-trinh\ICTC-Studio-Pro.exe
+
+3. BẢN QUYỀN, QUẢN TRỊ KHÁCH HÀNG & KIỂM TRA TOÀN VẸN:
+   - Hệ thống Quản trị Khách hàng & License Key: Admin-System\dashboard.html
+   - Hướng dẫn cài máy chủ thống kê miễn phí (5 phút): Admin-System\HUONG-DAN-TRIEN-KHAI.md
+   - Bản quyền & giấy phép mã nguồn mở: COPYRIGHT-AND-LICENSES.md
+   - Mã kiểm tra toàn vẹn tệp cài đặt: Bo-cai-dat\SHA256SUMS.txt
+
+KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v2.0.0:
+- GIAO DIỆN SWISS FLAT DARKROOM HIỆN ĐẠI: Thiết kế phẳng tối giản, trung tính chuẩn chỉnh màu (#0b0d12 / #12151c), điểm nhấn tím Editor Violet (#7C3AED) & Filter Cyan (#06B6D4), bộ biểu tượng SVG nét mảnh 1.5px đồng bộ, hỗ trợ bàn phím focus-visible & giảm chuyển động.
+- LÀM ĐẸP DA SỨ TRẮNG HỒNG GPU (SKIN ROSY) & 4 BỘ TỐI ƯU NGHỆ THUẬT 1 CHẠM: Thanh trượt Da Sáng Hồng chạy trực tiếp trên shader WebGL2 16-bit cùng 4 nút tối ưu 1 chạm (Trong Trẻo Tinh Khiết, Da Đẹp Sáng Hồng, Nghệ Thuật Sâu Lắng, Nàng Thơ Ngược Nắng).
+- CẬP NHẬT PHIÊN BẢN TỰ ĐỘNG QUA GITHUB RELEASES: Tích hợp sẵn nút "Cập nhật" ngay trên thanh tiêu đề — tự kiểm tra bản phát hành mới, tải bộ cài .exe với thanh tiến trình và khởi chạy cài đặt 1 chạm.
+- AI LỌC ẢNH LỖI TỰ ĐỘNG (SMART AUTO-CULLING): Tự quét toàn bộ thư viện ảnh — chấm độ nét Laplacian phát hiện ảnh mờ/rung tay, dùng AI 468 điểm phát hiện nhắm mắt (EAR), cảnh báo cháy sáng/quá tối và tự gắn cờ Chọn (✓) / Loại (✕) + Đánh sao.
+- CHẾ ĐỘ CHỤP TRỰC TIẾP (STUDIO HOT FOLDER / LIVE TETHER): Theo dõi thư mục nhận ảnh từ máy ảnh/FTP, tự động mở ảnh mới chụp và tự áp công thức màu đang chỉnh ngay tức thì.
+- XÓA PHÔNG CHÂN DUNG BOKEH f/1.4 (PORTRAIT DEPTH BOKEH): AI tự khóa nét khuôn mặt & vai, làm mờ hậu cảnh mượt mà kèm ánh sáng Bokeh trong trẻo và 4 khẩu độ mô phỏng.
+- KHO 32 HIỆU ỨNG QUANG HỌC CỘNG DỒN (NỔI BẬT 12 HIỆU ỨNG TRONG TRẺO): Trong Vắt Pha Lê, Sương Sớm Ban Mai, Ánh Sáng Thiên Thần, Nắng Mai Mịn Màng, Trắng Sạch Studio, Mây Trời Thoáng Đạt, Hơi Thở Thanh Xuân, Nàng Thơ Ngược Nắng, Da Sáng Trong Suốt, Sắc Nét Tinh Khiết, Phim Nhật Trong Trẻo, Voan Cưới Tinh Khôi...
+- ĐỌC TRỰC TIẾP ẢNH RAW MÁY ẢNH (CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2, PEF, SRW) & ĐỌC THÔNG SỐ EXIF MÁY ẢNH THẬT (máy ảnh, tiêu cự, khẩu độ, tốc độ màn trập, ISO) tự hiển thị trên thanh trạng thái và tự điền vào 12 mẫu khung.
+- CHỌN LỌC ẢNH NHANH CHUYÊN NGHIỆP (CULLING 0–5★ + CỜ CHỌN/LOẠI): Phím tắt 0–5 đánh sao, P Chọn (✓), X Loại (✕), U Bỏ cờ; lọc nhanh theo bộ lọc và Xuất ZIP chỉ những ảnh đã chọn.
+- CẢNH BÁO CHÁY SÁNG / MẤT VÙNG TỐI TRÊN GPU (Phím J): Hiện đỏ vùng cháy trắng và xanh vùng bệt đen trực tiếp trên ảnh.
+- AI LÀM ĐẸP KHUÔN MẶT 468 ĐIỂM (ĐÓNG GÓI SẴN 100% OFFLINE): Tự động nhận diện tới 8 khuôn mặt cùng lúc (MediaPipe Neural Engine, Apache-2.0) — Sáng riêng khuôn mặt (Face Relight), Xóa quầng thâm & bọng mắt, Sáng mắt & ánh sao, Trắng răng tự nhiên, Môi hồng (Hồng đất/Cam đào/Đỏ mọng) & Má hồng Studio + 4 preset AI 1 chạm.
+- Kho 116 Bộ Màu Chuyên Nghiệp đủ 15 thể loại (nổi bật nhóm Trong trẻo & Thanh xuân 16 màu tươi tắn, cùng Cơ bản, Phim Nhựa, Chân dung, Điện ảnh, CCD & Retro, Phong cảnh, Đường phố, Ẩm thực, Tiệc cưới, Đen trắng, Sản phẩm, Áo Dài & Tết, Kỷ yếu, Nội thất) + Tìm kiếm + Yêu thích + Cường độ 0–150%.
+- Kho 16 Hiệu Ứng Quang Học Cộng Dồn (Creative FX: Sương Mờ Orton, Quầng Đèn Đêm, Hào Quang Ngược Nắng, Chất Phim 35mm/16mm, Flash Compact, Khử Mù, Sương Mù, Nổi Khối Tạp Chí, Da Lụa, Tạo Khối 3D...) có thanh cường độ riêng.
+- Kho 12 Mẫu Khung & Bố Cục Thiết Kế Sẵn (Khung Triển Lãm, Khung Bảo Tàng, Ảnh Lấy Liền, Khung Phim 35mm, Bìa Tạp Chí, Khung Điện Ảnh 2.39:1, Lookbook, Thiệp Cưới Save The Date, Bìa Album Cưới, Thẻ Kỷ Yếu, Khung MXH 4:5, Thẻ Sản Phẩm).
+- Nhập Preset .XMP & Nạp/Xuất LUT 3D .cube tới 65×65×65 + Đóng dấu bản quyền Watermark.
+- Cân sáng tự động, Cân bằng trắng tự động (Auto WB), Học màu từ ảnh mẫu (OKLab → LUT 3D).
+- Studio Ảnh Thẻ & Tách Nền 1 Chạm (ghép tờ in 10×15 cm · 300 DPI), Thay Bầu Trời & Hòa Sáng Tiền Cảnh, Cọ Xóa Mụn & Là Phẳng Quần Áo, Phóng lớn AI 2×/4× Vulkan NCNN, Đồng bộ thông minh & Xuất ZIP hàng loạt.

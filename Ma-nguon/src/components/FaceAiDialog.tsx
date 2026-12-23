@@ -1,0 +1,334 @@
+import { useEffect, useRef, useState } from 'react'
+import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
+import { useEditor } from '../state/editorStore'
+import { renderToBlob } from '../lib/export'
+import {
+  DEFAULT_FACE_BEAUTY,
+  detectFaces,
+  renderFaceBeauty,
+  type FaceBeautyOptions,
+} from '../lib/faceAi'
+
+const PREVIEW_EDGE = 760
+
+const AI_BEAUTY_PRESETS: {
+  id: string
+  name: string
+  desc: string
+  patch: Partial<FaceBeautyOptions>
+}[] = [
+  {
+    id: 'natural_glow',
+    name: 'Tự nhiên Rạng Rỡ',
+    desc: 'Sáng mặt nhẹ, sáng mắt, mờ quầng thâm & răng trắng tự nhiên',
+    patch: { faceRelight: 28, darkCircles: 45, eyeBrighten: 38, teethWhiten: 42, lipTint: 16, cheekBlush: 12 },
+  },
+  {
+    id: 'bridal_glam',
+    name: 'Cô Dâu / Studio',
+    desc: 'Gương mặt sáng trong, mắt long lanh, môi hồng & má ửng đào',
+    patch: { faceRelight: 40, darkCircles: 62, eyeBrighten: 52, teethWhiten: 58, lipTint: 34, lipColor: 'rose', cheekBlush: 28 },
+  },
+  {
+    id: 'id_fresh',
+    name: 'Ảnh Thẻ Tươi Tỉnh',
+    desc: 'Xóa quầng thâm mệt mỏi, sáng mắt, sáng mặt đều không trang điểm',
+    patch: { faceRelight: 32, darkCircles: 65, eyeBrighten: 44, teethWhiten: 28, lipTint: 8, cheekBlush: 0 },
+  },
+  {
+    id: 'reset',
+    name: 'Đặt lại 0',
+    desc: 'Đưa toàn bộ thanh AI về mặc định',
+    patch: { faceRelight: 0, darkCircles: 0, eyeBrighten: 0, teethWhiten: 0, lipTint: 0, cheekBlush: 0 },
+  },
+]
+
+export function FaceAiDialog({ onClose }: { onClose: () => void }) {
+  const image = useEditor((s) => s.image)
+  const [opts, setOpts] = useState<FaceBeautyOptions>({
+    ...DEFAULT_FACE_BEAUTY,
+    faceRelight: 26,
+    darkCircles: 45,
+    eyeBrighten: 38,
+    teethWhiten: 40,
+  })
+  const [faces, setFaces] = useState<NormalizedLandmark[][]>([])
+  const [detecting, setDetecting] = useState(true)
+  const [detectError, setDetectError] = useState<string | null>(null)
+  const [compareOrig, setCompareOrig] = useState(false)
+  const [applying, setApplying] = useState(false)
+
+  const srcCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  useEffect(() => {
+    if (!image) return
+    let cancelled = false
+    setDetecting(true)
+    setDetectError(null)
+
+    void (async () => {
+      try {
+        const blob = await renderToBlob(image.bitmap, useEditor.getState().edit, {
+          format: 'image/png',
+          quality: 1,
+          maxEdge: PREVIEW_EDGE,
+          colorSpace: 'srgb',
+        })
+        const bmp = await createImageBitmap(blob)
+        if (cancelled) {
+          bmp.close()
+          return
+        }
+        const c = document.createElement('canvas')
+        c.width = bmp.width
+        c.height = bmp.height
+        c.getContext('2d')!.drawImage(bmp, 0, 0)
+        bmp.close()
+        srcCanvasRef.current = c
+
+        const detected = await detectFaces(c)
+        if (cancelled) return
+        setFaces(detected)
+        if (detected.length === 0) {
+          setDetectError('Không phát hiện khuôn mặt rõ ràng trong ảnh này.')
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setDetectError(err instanceof Error ? err.message : 'Không khởi tạo được AI nhận diện khuôn mặt.')
+        }
+      } finally {
+        if (!cancelled) setDetecting(false)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [image])
+
+  useEffect(() => {
+    const src = srcCanvasRef.current
+    const out = previewCanvasRef.current
+    if (!src || !out) return
+    if (compareOrig || faces.length === 0) {
+      out.width = src.width
+      out.height = src.height
+      out.getContext('2d')!.drawImage(src, 0, 0)
+      return
+    }
+    renderFaceBeauty(src, out, faces, opts)
+  }, [faces, opts, compareOrig])
+
+  const applyToImage = async () => {
+    if (!image || faces.length === 0 || applying) return
+    setApplying(true)
+    const state = useEditor.getState()
+    const savedAdjustments = structuredClone(state.edit.adjustments)
+    const savedGrade = structuredClone(state.edit.grade)
+
+    try {
+      const fullSrc = document.createElement('canvas')
+      fullSrc.width = image.bitmap.width
+      fullSrc.height = image.bitmap.height
+      fullSrc.getContext('2d')!.drawImage(image.bitmap, 0, 0)
+
+      const fullOut = document.createElement('canvas')
+      // Reuse the exact normalized 0..1 landmarks scaled cleanly onto the full-resolution bitmap
+      renderFaceBeauty(fullSrc, fullOut, faces, { ...opts, showMesh: false })
+
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        fullOut.toBlob((b) => (b ? resolve(b) : reject(new Error('Không xuất được ảnh AI.'))), 'image/png')
+      })
+      const file = new File([blob], `${image.name}.png`, { type: 'image/png' })
+      await useEditor.getState().openFile(file)
+      useEditor.getState().commit(
+        { adjustments: savedAdjustments, grade: savedGrade },
+        { kind: 'text', text: `AI Làm đẹp 468 điểm (${faces.length} khuôn mặt)` },
+      )
+      void window.sacDesktop?.trackEvent('ai_face', { faces: faces.length })
+      useEditor.getState().notify({
+        kind: 'info',
+        message: `Đã áp dụng AI Làm đẹp cho ${faces.length} khuôn mặt (giữ nguyên công thức màu đang chỉnh).`,
+      })
+      onClose()
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  return (
+    <div className="backdrop" onClick={() => !applying && onClose()}>
+      <div
+        className="dialog studio-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="AI Làm Đẹp Khuôn Mặt 468 Điểm"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="dialog__head">
+          AI Làm Đẹp Khuôn Mặt 468 Điểm (100% Offline · MediaPipe Neural Engine)
+        </div>
+        <div className="dialog__body studio-modal__grid">
+          <div className="studio-modal__preview">
+            <canvas ref={previewCanvasRef} className="id-canvas" style={{ maxHeight: 430 }} />
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <span className="version-badge">
+                {detecting
+                  ? 'Đang quét AI 468 điểm…'
+                  : faces.length > 0
+                    ? `✓ Phát hiện ${faces.length} khuôn mặt`
+                    : 'Chưa thấy khuôn mặt'}
+              </span>
+              <label className="ai-check">
+                <input
+                  type="checkbox"
+                  checked={opts.showMesh}
+                  disabled={faces.length === 0}
+                  onChange={(e) => setOpts((o) => ({ ...o, showMesh: e.target.checked }))}
+                />
+                <span>Hiện lưới AI</span>
+              </label>
+              <button
+                type="button"
+                className={`btn${compareOrig ? ' btn--active' : ''}`}
+                disabled={faces.length === 0}
+                onPointerDown={() => setCompareOrig(true)}
+                onPointerUp={() => setCompareOrig(false)}
+                onPointerLeave={() => setCompareOrig(false)}
+              >
+                Giữ xem gốc
+              </button>
+            </div>
+            {detectError && <p className="ai-error" style={{ width: '100%' }}>{detectError}</p>}
+          </div>
+
+          <div className="studio-modal__controls">
+            <div className="ai-row">
+              <label className="field__label">1. Chọn nhanh kiểu làm đẹp AI</label>
+              <div className="lumato-preset-grid">
+                {AI_BEAUTY_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="lumato-preset-card"
+                    disabled={faces.length === 0}
+                    title={p.desc}
+                    onClick={() => setOpts((o) => ({ ...o, ...p.patch }))}
+                  >
+                    <strong>{p.name}</strong>
+                    <small>{p.desc}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="ai-row">
+              <label className="field__label">
+                Sáng riêng khuôn mặt (Face Relight): <b>{opts.faceRelight}%</b>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                disabled={faces.length === 0}
+                value={opts.faceRelight}
+                onChange={(e) => setOpts((o) => ({ ...o, faceRelight: Number(e.target.value) }))}
+              />
+
+              <label className="field__label">
+                Xóa quầng thâm & bọng mắt: <b>{opts.darkCircles}%</b>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                disabled={faces.length === 0}
+                value={opts.darkCircles}
+                onChange={(e) => setOpts((o) => ({ ...o, darkCircles: Number(e.target.value) }))}
+              />
+
+              <label className="field__label">
+                Sáng mắt & tạo ánh sao: <b>{opts.eyeBrighten}%</b>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                disabled={faces.length === 0}
+                value={opts.eyeBrighten}
+                onChange={(e) => setOpts((o) => ({ ...o, eyeBrighten: Number(e.target.value) }))}
+              />
+
+              <label className="field__label">
+                Trắng răng tự nhiên: <b>{opts.teethWhiten}%</b>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                disabled={faces.length === 0}
+                value={opts.teethWhiten}
+                onChange={(e) => setOpts((o) => ({ ...o, teethWhiten: Number(e.target.value) }))}
+              />
+
+              <label className="field__label">
+                Môi hồng tự nhiên: <b>{opts.lipTint}%</b>
+              </label>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  style={{ flex: 1 }}
+                  disabled={faces.length === 0}
+                  value={opts.lipTint}
+                  onChange={(e) => setOpts((o) => ({ ...o, lipTint: Number(e.target.value) }))}
+                />
+                <select
+                  className="input"
+                  style={{ width: 92, fontSize: 11, padding: '3px 6px' }}
+                  disabled={faces.length === 0}
+                  value={opts.lipColor}
+                  onChange={(e) =>
+                    setOpts((o) => ({ ...o, lipColor: e.target.value as FaceBeautyOptions['lipColor'] }))
+                  }
+                >
+                  <option value="rose">Hồng đất</option>
+                  <option value="coral">Cam đào</option>
+                  <option value="berry">Đỏ mọng</option>
+                </select>
+              </div>
+
+              <label className="field__label">
+                Má hồng nhẹ Studio: <b>{opts.cheekBlush}%</b>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                disabled={faces.length === 0}
+                value={opts.cheekBlush}
+                onChange={(e) => setOpts((o) => ({ ...o, cheekBlush: Number(e.target.value) }))}
+              />
+            </div>
+
+            <div className="ai-footer">
+              <div style={{ flex: 1 }} />
+              <button className="btn" disabled={applying} onClick={onClose}>
+                Đóng
+              </button>
+              <button
+                className="btn btn--primary"
+                disabled={applying || detecting || faces.length === 0}
+                onClick={() => void applyToImage()}
+              >
+                {applying ? 'Đang áp dụng…' : 'Áp dụng AI vào ảnh'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

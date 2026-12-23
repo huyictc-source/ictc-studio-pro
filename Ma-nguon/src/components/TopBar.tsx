@@ -4,6 +4,7 @@ import { useEditor } from '../state/editorStore'
 import { LOCALES, useDict, useLocaleStore } from '../i18n'
 import {
   IconAlert,
+  IconBrand,
   IconCheck,
   IconCompare,
   IconDownload,
@@ -76,7 +77,9 @@ export function TopBar({
         >
           <IconSidebar />
         </button>
-        <span className="brand-symbol">IC</span>
+        <span className="brand-symbol brand-symbol--svg">
+          <IconBrand size={26} />
+        </span>
         <span className="topbar__name">
           ICTC <small>STUDIO PRO</small>
         </span>

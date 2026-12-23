@@ -84,6 +84,12 @@ a:focus-visible {
   letter-spacing: 0.4px;
   border-radius: 6px;
 }
+.brand-symbol--svg {
+  background: transparent;
+  width: 26px;
+  height: 26px;
+  border-radius: 0;
+}
 .topbar__name {
   font-size: 14px;
   font-weight: 700;

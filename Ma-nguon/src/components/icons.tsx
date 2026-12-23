@@ -242,3 +242,27 @@ export const IconKey = ({ size = 14 }: IconProps) => (
     <path d="M10 10h7M14.5 10v2.5M17 10v2" />
   </svg>
 )
+
+/** Official ICTC Studio Pro ecosystem squircle brand mark. */
+export const IconBrand = ({ size = 26 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true">
+    <defs>
+      <linearGradient id="ictc-tb-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#171C2E" />
+        <stop offset="100%" stopColor="#090B12" />
+      </linearGradient>
+      <linearGradient id="ictc-tb-prism" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#8B5CF6" />
+        <stop offset="52%" stopColor="#7C3AED" />
+        <stop offset="100%" stopColor="#06B6D4" />
+      </linearGradient>
+    </defs>
+    <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#ictc-tb-bg)" stroke="rgba(255,255,255,0.16)" strokeWidth="14" />
+    <circle cx="256" cy="256" r="168" fill="none" stroke="url(#ictc-tb-prism)" strokeWidth="28" strokeDasharray="152 24" strokeLinecap="round" transform="rotate(-24 256 256)" />
+    <g fill="#F8FAFC">
+      <rect x="172" y="192" width="32" height="128" rx="10" />
+      <path d="M 332 224 C 321 203 300 190 274 190 C 234 190 206 218 206 256 C 206 294 234 322 274 322 C 300 322 321 309 332 288 L 304 274 C 297 286 287 293 274 293 C 251 293 237 277 237 256 C 237 235 251 219 274 219 C 287 219 297 226 304 238 Z" />
+    </g>
+    <circle cx="334" cy="178" r="20" fill="#06B6D4" />
+  </svg>
+)

@@ -49,6 +49,8 @@
       "dist/**/*",
       "electron/**/*",
       "icon.png",
+      "icon.ico",
+      "icon.svg",
       "LICENSE",
       "THIRD-PARTY-NOTICES.md",
       "HUONG-DAN.md"
@@ -60,7 +62,7 @@
       }
     ],
     "win": {
-      "icon": "icon.png",
+      "icon": "icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -77,6 +79,9 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "ICTC Studio Pro",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeaderIcon": "icon.ico",
       "artifactName": "ICTC-Studio-Pro-${version}-win-${arch}-Setup.${ext}"
     }
   }

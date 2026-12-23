@@ -42,7 +42,7 @@ const appRoot = path.join(release, 'resources', 'app')
 fs.rmSync(path.join(appRoot, 'dist'), { recursive: true, force: true })
 fs.mkdirSync(appRoot, { recursive: true })
 
-for (const name of ['dist', 'electron', 'icon.png', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'HUONG-DAN.md']) {
+for (const name of ['dist', 'electron', 'icon.png', 'icon.ico', 'icon.svg', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'HUONG-DAN.md']) {
   const src = path.join(root, name)
   if (fs.existsSync(src)) fs.cpSync(src, path.join(appRoot, name), { recursive: true })
 }

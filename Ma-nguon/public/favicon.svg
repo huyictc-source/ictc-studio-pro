@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="ictc-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#171C2E"/>
+      <stop offset="55%" stop-color="#101320"/>
+      <stop offset="100%" stop-color="#090B12"/>
+    </linearGradient>
+    <linearGradient id="ictc-prism" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8B5CF6"/>
+      <stop offset="52%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <linearGradient id="ictc-cyan" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#ictc-bg)"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="url(#ictc-prism)" stroke-width="26" stroke-dasharray="152 24" stroke-linecap="round" transform="rotate(-24 256 256)"/>
+  <circle cx="256" cy="256" r="126" fill="#0D101A" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>
+  <g fill="#F8FAFC">
+    <rect x="172" y="192" width="32" height="128" rx="10"/>
+    <path d="M 332 224 C 321 203 300 190 274 190 C 234 190 206 218 206 256 C 206 294 234 322 274 322 C 300 322 321 309 332 288 L 304 274 C 297 286 287 293 274 293 C 251 293 237 277 237 256 C 237 235 251 219 274 219 C 287 219 297 226 304 238 Z"/>
+  </g>
+  <circle cx="334" cy="178" r="18" fill="url(#ictc-cyan)"/>
+</svg>

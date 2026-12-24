@@ -1,8 +1,8 @@
-ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.8.0 (347 BỘ MÀU PRO & TUYỂN CHỌN · TĂNG NÉT HD)
+ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.9.0 (403 BỘ MÀU PRO & ICT FILM · TĂNG NÉT HD)
 KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN QUYỀN CẤP ĐỘ 2
 
 1. FILE CÀI ĐẶT CHUẨN WINDOWS x64 (SemVer + Arch):
-   Bo-cai-dat\ICTC-Studio-Pro-3.8.0-win-x64-Setup.exe
+   Bo-cai-dat\ICTC-Studio-Pro-3.9.0-win-x64-Setup.exe
 
 2. BẢN CHẠY NGAY (PORTABLE, KHÔNG CẦN CÀI):
    Chuong-trinh\ICTC-Studio-Pro.exe
@@ -13,7 +13,9 @@ KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN 
    - Bản quyền & giấy phép mã nguồn mở: COPYRIGHT-AND-LICENSES.md
    - Mã kiểm tra toàn vẹn tệp cài đặt: Bo-cai-dat\SHA256SUMS.txt
 
-KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v3.8.0:
+KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v3.9.0:
+- NẠP ĐẦY ĐỦ 56 BỘ MÀU ICT FILM 02–04 (ICT 16 ĐẾN ICT 71 — TỔNG 403 BỘ MÀU): Tích hợp trọn bộ 3 nhóm màu cao cấp ICT Film 02 (18 màu cưới/chân dung/đời thường), ICT Film 03 (20 màu phim/du lịch/phố đêm/tiệc tối) và ICT Film 04 - Trong trẻo (18 màu trong trẻo tinh khiết, sáng da, bảo toàn chi tiết vùng sáng) giữ nguyên đầy đủ Tone Curve, 8 kênh HSL và 3-Way Color Grading (Lift/Gamma/Gain).
+- TỐI ƯU & NÂNG CẤP ENGINE PRESET + THUMBNAIL 60FPS: Nâng cấp trình nhập .XMP đọc thêm 3-Way Split Toning / Color Grading (Shadows/Midtones/Highlights) & chế độ Đen trắng (ConvertToGrayscale); tối ưu kho 403+ bộ màu phân trang mượt mà (60 thẻ/lượt) và render thumbnail WebGL2 theo nhịp 60fps không giật lag.
 - NẠP ĐẦY ĐỦ 43 BỘ MÀU XMP TUYỂN CHỌN (MỤC "BỘ MÀU TUYỂN CHỌN" — TỔNG 347 BỘ MÀU): Analog Film, Ảnh cưới, Ảnh cưới trong trẻo, Anime, Áo dài cô Ba, Christmas Food, Cinematic Green, Cỏ Hồng, Đường tàu Hà Nội, Film Indoor, Film tone nâu, Giáng Sinh Ngọt Ngào, Hoa Hướng Dương, Hồng Pastel, ICT xuân, Indoor Trong Trẻo, Luxury Wedding, Mai vàng, Màu Film Nhật Bản, Màu film tone trầm, Màu Tươi Sáng, Màu xanh Vintage, Mắt Biếc, Mongolia, My Summer, Nàng Thơ, Nàng Thơ Trong Trẻo, Outdoor trong trẻo, Outdoor Wedding, Preset Travel, Preset trẻ em tươi tắn, Sen Trắng, Tân cổ điển, Tone Châu Âu, Tone Mùa Thu Hàn Quốc, Tone Trong Trẻo, Tone xanh ngọc, Trà Chanh Hongkong, Urban Black Orange, Vườn Đào Tết, Wedding Cổ Điển, Xanh Pastel, Yellow Tone.
 - MỞ RỘNG KHO MÀU LÊN 304 BỘ MÀU ĐỘC LẬP (+64 MÀU PHIM & ĐỜI THƯỜNG MỚI): Bổ sung trọn bộ 4 nhóm màu phong cách phim nghệ thuật: Phim Lấy Liền (16), Phim Nhật Showa (16), Phim Nhựa 35mm Kinh Điển (16) và Lễ Hội · Giáng Sinh · Tết · Cà Phê · Hồng Kông Đêm (16), cùng hiệu ứng Lọt Sáng Phim 35mm kéo thả trực tiếp trên ảnh.
 - NÚT "TĂNG NÉT HD" CHUYÊN SÂU & NÂNG CHẤT LƯỢNG ẢNH (Phím Q): Khử mờ đa tầng chống viền trắng (Halo Guard), tăng vi chi tiết mắt/tóc/vải/phong cảnh, làm sạch nhiễu & vỡ hạt JPEG, tự bảo vệ làn da mịn, soi nét 180% và nâng độ phân giải HD 2× tức thì 100% cục bộ.

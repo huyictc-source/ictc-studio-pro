@@ -8,6 +8,7 @@ import { loadUserLooks, parseUserPack, saveUserLooks, serializeUserPack } from '
 
 const FAVORITES_KEY = 'sac-favorite-looks-v1'
 const THUMB_EDGE = 180
+const PAGE_SIZE = 60
 
 function loadFavorites(): string[] {
   try {
@@ -77,6 +78,7 @@ export function LooksPanel() {
   const [adaptive, setAdaptive] = useState(false)
   const [selected, setSelected] = useState('neutral')
   const [amount, setAmount] = useState(100)
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE)
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const thumbUrlsRef = useRef<string[]>([])
   const packInputRef = useRef<HTMLInputElement>(null)
@@ -103,6 +105,15 @@ export function LooksPanel() {
     })
   }, [allLooks, family, favorites, query])
 
+  const displayedLooks = useMemo(
+    () => visibleLooks.slice(0, visibleLimit),
+    [visibleLooks, visibleLimit],
+  )
+
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE)
+  }, [family, query])
+
   const adaptiveOffset = useMemo(
     () => (image ? measureAdaptiveOffset(image.bitmap) : { exposure: 0, temperature: 0, tint: 0 }),
     [image],
@@ -116,10 +127,11 @@ export function LooksPanel() {
     setThumbs({})
   }, [image])
 
-  // Render thumbnails lazily for visible looks using ONE reusable WebGL2 Renderer.
+  // Render thumbnails lazily for displayed looks using ONE reusable WebGL2 Renderer,
+  // yielding every 4 frames so 400+ presets stay smooth at 60fps.
   useEffect(() => {
     if (!image) return
-    const missing = visibleLooks.filter((l) => !thumbs[l.id]).slice(0, 48)
+    const missing = displayedLooks.filter((l) => !thumbs[l.id])
     if (missing.length === 0) return
 
     let cancelled = false
@@ -141,6 +153,7 @@ export function LooksPanel() {
 
     void (async () => {
       try {
+        let rendered = 0
         for (const look of missing) {
           if (cancelled || !renderer) break
           renderer.render({ ...baseEdit, ...blendLook(look, 100) }, width, height)
@@ -149,6 +162,10 @@ export function LooksPanel() {
           const url = URL.createObjectURL(blob)
           thumbUrlsRef.current.push(url)
           setThumbs((prev) => (prev[look.id] ? prev : { ...prev, [look.id]: url }))
+          rendered++
+          if (rendered % 4 === 0) {
+            await new Promise<void>((r) => requestAnimationFrame(() => r()))
+          }
         }
       } catch {
         /* ignore transient GPU loss */
@@ -162,7 +179,7 @@ export function LooksPanel() {
     return () => {
       cancelled = true
     }
-  }, [image, visibleLooks, thumbs])
+  }, [image, displayedLooks, thumbs])
 
   useEffect(() => {
     return () => {
@@ -400,57 +417,69 @@ export function LooksPanel() {
               : 'Không tìm thấy bộ màu phù hợp.'}
         </p>
       ) : (
-        <div className="look-grid">
-          {visibleLooks.map((l) => {
-            const isFav = favorites.includes(l.id)
-            const isUser = l.family === 'Của tôi'
-            const idx = allLooks.indexOf(l)
-            return (
-              <div
-                key={l.id}
-                role="button"
-                tabIndex={image ? 0 : -1}
-                aria-disabled={!image}
-                className={`look-card ${selected === l.id ? 'active' : ''}${!image ? ' look-card--disabled' : ''}`}
-                title={l.description}
-                onClick={() => image && apply(l.id)}
-                onKeyDown={(e) => {
-                  if (image && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault()
-                    apply(l.id)
-                  }
-                }}
-              >
+        <>
+          <div className="look-grid">
+            {displayedLooks.map((l) => {
+              const isFav = favorites.includes(l.id)
+              const isUser = l.family === 'Của tôi'
+              const idx = allLooks.indexOf(l)
+              return (
                 <div
-                  className="look-photo"
-                  style={{
-                    backgroundColor: l.color,
-                    backgroundImage: thumbs[l.id] ? `url("${thumbs[l.id]}")` : undefined,
+                  key={l.id}
+                  role="button"
+                  tabIndex={image ? 0 : -1}
+                  aria-disabled={!image}
+                  className={`look-card ${selected === l.id ? 'active' : ''}${!image ? ' look-card--disabled' : ''}`}
+                  title={l.description}
+                  onClick={() => image && apply(l.id)}
+                  onKeyDown={(e) => {
+                    if (image && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault()
+                      apply(l.id)
+                    }
                   }}
                 >
-                  <span>{l.id === 'neutral' ? '00' : String(idx).padStart(2, '0')}</span>
-                  {l.id !== 'neutral' && (
-                    <button
-                      type="button"
-                      className={`look-fav${isFav ? ' look-fav--on' : ''}`}
-                      title={isUser ? 'Xóa bộ màu cá nhân' : isFav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
-                      aria-label={isUser ? `Xóa ${l.name}` : isFav ? `Bỏ yêu thích ${l.name}` : `Yêu thích ${l.name}`}
-                      onClick={(e) => (isUser ? deleteUserLook(l.id, e) : toggleFavorite(l.id, e))}
-                    >
-                      {isUser ? '×' : isFav ? '★' : '☆'}
-                    </button>
-                  )}
+                  <div
+                    className="look-photo"
+                    style={{
+                      backgroundColor: l.color,
+                      backgroundImage: thumbs[l.id] ? `url("${thumbs[l.id]}")` : undefined,
+                    }}
+                  >
+                    <span>{l.id === 'neutral' ? '00' : String(idx).padStart(2, '0')}</span>
+                    {l.id !== 'neutral' && (
+                      <button
+                        type="button"
+                        className={`look-fav${isFav ? ' look-fav--on' : ''}`}
+                        title={isUser ? 'Xóa bộ màu cá nhân' : isFav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
+                        aria-label={isUser ? `Xóa ${l.name}` : isFav ? `Bỏ yêu thích ${l.name}` : `Yêu thích ${l.name}`}
+                        onClick={(e) => (isUser ? deleteUserLook(l.id, e) : toggleFavorite(l.id, e))}
+                      >
+                        {isUser ? '×' : isFav ? '★' : '☆'}
+                      </button>
+                    )}
+                  </div>
+                  <strong>{l.name}</strong>
+                  <small>{l.family}</small>
                 </div>
-                <strong>{l.name}</strong>
-                <small>{l.family}</small>
-              </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+          {visibleLooks.length > displayedLooks.length && (
+            <button
+              type="button"
+              className="btn"
+              style={{ width: '100%', marginTop: 8, height: 28, fontSize: 11 }}
+              onClick={() => setVisibleLimit((v) => v + PAGE_SIZE)}
+            >
+              Xem thêm ({visibleLooks.length - displayedLooks.length} bộ màu còn lại)
+            </button>
+          )}
+        </>
       )}
 
       <p className="looks-note">
-        200+ bộ màu đa tầng độc lập (Color Density + Film Print 2383 + Curve + Calibration + HSL), xử lý 100% tại máy.
+        400+ bộ màu đa tầng độc lập (Color Density + Film Print 2383 + 3-Way Wheels + Curve + Calibration + HSL), xử lý 100% tại máy.
       </p>
     </aside>
   )

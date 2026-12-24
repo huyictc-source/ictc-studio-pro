@@ -64,6 +64,10 @@ export function parseXmpPreset(text: string): { adjustments: Adjustments; grade:
   mapAdj('IncrementalTint', 'tint', -100, 100)
   mapAdj('Vibrance', 'vibrance', -100, 100)
   mapAdj('Saturation', 'saturation', -100, 100)
+  if (/crs:ConvertToGrayscale="True"/i.test(text)) {
+    adj.saturation = -100
+    count++
+  }
   mapAdj('Texture', 'texture', -100, 100)
   mapAdj('Clarity2012', 'clarity', -100, 100)
   mapAdj('Sharpness', 'sharpness', 0, 100, 0.7)
@@ -146,6 +150,25 @@ export function parseXmpPreset(text: string): { adjustments: Adjustments; grade:
     grade.curves.b = b
     count++
   }
+
+  // 3-Way Color Grading / Split Toning (Shadows -> lift, Midtones -> gamma, Highlights -> gain)
+  const mapWheel = (hueKey: string, satKey: string, target: 'lift' | 'gamma' | 'gain') => {
+    const hue = readAttr(text, hueKey)
+    const sat = readAttr(text, satKey)
+    if (hue !== null && sat !== null && sat > 0) {
+      const r = clamp((sat / 100) * 0.25, 0, 1)
+      const rad = (hue * Math.PI) / 180
+      grade.wheels[target] = {
+        ...grade.wheels[target],
+        x: Math.round(Math.cos(rad) * r * 1000) / 1000,
+        y: Math.round(Math.sin(rad) * r * 1000) / 1000,
+      }
+      count++
+    }
+  }
+  mapWheel('SplitToningShadowHue', 'SplitToningShadowSaturation', 'lift')
+  mapWheel('ColorGradeMidtoneHue', 'ColorGradeMidtoneSat', 'gamma')
+  mapWheel('SplitToningHighlightHue', 'SplitToningHighlightSaturation', 'gain')
 
   if (count === 0) {
     throw new Error('Tệp .xmp không chứa thông số điều chỉnh màu tương thích.')

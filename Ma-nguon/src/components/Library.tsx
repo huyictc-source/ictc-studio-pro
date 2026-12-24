@@ -5,6 +5,7 @@ import { freshEdit, type Edit } from '../types/edit'
 import { downloadBlob, renderToBlob, extensionFor } from '../lib/export'
 import { measureMedianLuminance } from '../lib/colorMatch'
 import { analyzePhotoForCull, type CullReport } from '../lib/autoCull'
+import { DEFAULT_FACE_BEAUTY, detectFaces, renderFaceBeauty } from '../lib/faceAi'
 import { zipFiles } from '../lib/zip'
 
 type FlagState = 'none' | 'pick' | 'reject'
@@ -228,6 +229,66 @@ export function Library() {
         })
       }
     }
+  }
+
+  const runBatchAiBeauty = async () => {
+    const targets = visibleItems
+    if (locked.current || targets.length === 0) return
+    locked.current = true
+    setBusy(true)
+    save()
+    let enhanced = 0
+    const preset = {
+      ...DEFAULT_FACE_BEAUTY,
+      faceRelight: 24,
+      autoHeal: 48,
+      wrinkleSoften: 32,
+      darkCircles: 42,
+      eyeBrighten: 36,
+      eyeCleanCatchlight: 44,
+      teethWhiten: 38,
+      lipTint: 14,
+      cheekBlush: 10,
+    }
+    for (let i = 0; i < targets.length; i++) {
+      const item = targets[i]
+      setProgress(`AI Làm đẹp ${i + 1}/${targets.length}`)
+      let bitmap: ImageBitmap | undefined
+      try {
+        const decoded = await decodeBlob(item.file, item.file.name)
+        bitmap = decoded.bitmap
+        const c = document.createElement('canvas')
+        c.width = bitmap.width
+        c.height = bitmap.height
+        c.getContext('2d')!.drawImage(bitmap, 0, 0)
+        const faces = await detectFaces(c)
+        if (faces.length > 0) {
+          const out = document.createElement('canvas')
+          renderFaceBeauty(c, out, faces, preset)
+          const blob = await new Promise<Blob | null>((res) => out.toBlob(res, 'image/jpeg', 0.95))
+          if (blob) {
+            URL.revokeObjectURL(item.url)
+            item.file = new File([blob], item.file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })
+            item.url = URL.createObjectURL(item.file)
+            enhanced++
+          }
+        }
+      } catch {
+        /* skip unreadable photo */
+      } finally {
+        bitmap?.close()
+      }
+    }
+    setItems([...ref.current])
+    const cur = ref.current.find((i) => i.id === active.current)
+    setBusy(false)
+    setProgress('')
+    locked.current = false
+    if (cur) void select(cur)
+    useEditor.getState().notify({
+      kind: 'info',
+      message: `AI 468 điểm đã làm đẹp tự động (xóa mụn, rãnh cười, sáng mắt, trắng răng) cho ${enhanced}/${targets.length} ảnh!`,
+    })
   }
 
   const runAutoCull = async () => {
@@ -509,6 +570,14 @@ export function Library() {
               title="AI tự động quét độ nét, phát hiện nhắm mắt (468 điểm) & cháy sáng cho toàn bộ thư viện"
             >
               AI Lọc lỗi
+            </button>
+            <button
+              className="btn"
+              disabled={busy || !visibleItems.length}
+              onClick={() => void runBatchAiBeauty()}
+              title="Chạy AI 468 điểm làm đẹp tự động (xóa mụn, rãnh cười, sáng mắt, trắng răng) cho cả bộ ảnh đang lọc"
+            >
+              AI Làm đẹp cả bộ
             </button>
             <button className="btn" disabled={busy || !image || visibleItems.length < 2} onClick={sync}>
               Đồng bộ màu

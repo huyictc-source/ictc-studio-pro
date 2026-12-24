@@ -20,6 +20,7 @@ import { OverlayDialog } from './components/OverlayDialog'
 import { TemplatesDialog } from './components/TemplatesDialog'
 import { LicenseDialog } from './components/LicenseDialog'
 import { UpdateDialog } from './components/UpdateDialog'
+import { AiScanOverlay } from './components/AiScanOverlay'
 import { TopBar } from './components/TopBar'
 import type { LicenseStatus, UpdateCheckResult } from './types/desktop'
 import {
@@ -67,6 +68,7 @@ export default function App() {
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [tplOpen, setTplOpen] = useState(false)
   const [faceAiOpen, setFaceAiOpen] = useState(false)
+  const [aiScanOpen, setAiScanOpen] = useState(false)
   const [retouchOpen, setRetouchOpen] = useState(false)
   const [licenseOpen, setLicenseOpen] = useState(false)
   const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null)
@@ -131,6 +133,8 @@ export default function App() {
         setShowClipping((current) => !current)
       } else if (event.key.toLowerCase() === 'r' && !mod && image) {
         setRelightOpen(true)
+      } else if (event.key.toLowerCase() === 'a' && !mod && image) {
+        setAiScanOpen(true)
       } else if (event.key === 'Escape') {
         setTab('adjust')
       }
@@ -206,6 +210,7 @@ export default function App() {
         onOpenLicense={() => setLicenseOpen(true)}
         hasUpdate={Boolean(updateResult?.ok && updateResult.hasUpdate)}
         onOpenUpdate={() => setUpdateOpen(true)}
+        onOpenAiScan={() => setAiScanOpen(true)}
       />
 
       <div className={`workspace${showLooks ? '' : ' workspace--no-looks'}`}>
@@ -239,7 +244,7 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v3.3.1</span>
+              <span>ICTC Studio Pro v3.5.0</span>
               {image.isRaw && <span style={{ color: '#93c5fd', fontWeight: 600 }}>RAW</span>}
               <span>
                 {image.originalWidth} × {image.originalHeight} px
@@ -371,6 +376,7 @@ export default function App() {
       {overlayOpen && <OverlayDialog onClose={() => setOverlayOpen(false)} />}
       {tplOpen && <TemplatesDialog onClose={() => setTplOpen(false)} />}
       {faceAiOpen && <FaceAiDialog onClose={() => setFaceAiOpen(false)} />}
+      {aiScanOpen && <AiScanOverlay onClose={() => setAiScanOpen(false)} />}
       {retouchOpen && <RetouchDialog onClose={() => setRetouchOpen(false)} />}
       {(licenseOpen || licenseStatus?.locked) && (
         <LicenseDialog

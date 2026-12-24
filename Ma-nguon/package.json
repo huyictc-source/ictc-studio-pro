@@ -1,7 +1,7 @@
 {
   "name": "ictc-studio-pro",
   "private": true,
-  "version": "3.3.1",
+  "version": "3.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -36,6 +36,7 @@
     "vitest": "^4.1.11"
   },
   "description": "ICTC Studio Pro - Local Professional Photo Retouch, ID Photo & Color Grading Studio",
+  "author": "ICTC Ecosystem",
   "main": "electron/main.cjs",
   "license": "MIT",
   "build": {
@@ -79,6 +80,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "ICTC Studio Pro",
+      "include": "build/installer.nsh",
       "installerIcon": "icon.ico",
       "uninstallerIcon": "icon.ico",
       "installerHeaderIcon": "icon.ico",

@@ -20,26 +20,26 @@ const AI_BEAUTY_PRESETS: {
   {
     id: 'natural_glow',
     name: 'Tự nhiên Rạng Rỡ',
-    desc: 'Sáng mặt nhẹ, sáng mắt, mờ quầng thâm & răng trắng tự nhiên',
-    patch: { faceRelight: 28, darkCircles: 45, eyeBrighten: 38, teethWhiten: 42, lipTint: 16, cheekBlush: 12 },
+    desc: 'Tự xóa mụn, mờ rãnh cười/quầng thâm, sáng mắt ánh sao & trắng răng',
+    patch: { faceRelight: 26, autoHeal: 48, wrinkleSoften: 34, darkCircles: 45, eyeBrighten: 38, eyeCleanCatchlight: 45, teethWhiten: 42, lipTint: 16, cheekBlush: 12 },
   },
   {
     id: 'bridal_glam',
     name: 'Cô Dâu / Studio',
-    desc: 'Gương mặt sáng trong, mắt long lanh, môi bóng hồng & má ửng đào',
-    patch: { faceRelight: 40, darkCircles: 62, eyeBrighten: 52, teethWhiten: 58, lipTint: 34, lipColor: 'rose', lipGloss: 32, eyebrowFill: 26, eyeshadow: 24, cheekBlush: 28, hairGloss: 30 },
+    desc: 'Xóa mụn, mịn rãnh cười, mắt long lanh, môi bóng hồng & phồng chân tóc',
+    patch: { faceRelight: 38, autoHeal: 62, wrinkleSoften: 46, darkCircles: 62, eyeBrighten: 52, eyeCleanCatchlight: 64, teethWhiten: 58, lipTint: 34, lipColor: 'rose', lipGloss: 32, eyebrowFill: 26, eyeshadow: 24, cheekBlush: 28, hairGloss: 30, hairVolume: 26 },
   },
   {
     id: 'id_fresh',
     name: 'Ảnh Thẻ Tươi Tỉnh',
-    desc: 'Xóa quầng thâm mệt mỏi, sáng mắt, sáng mặt đều không trang điểm',
-    patch: { faceRelight: 32, darkCircles: 65, eyeBrighten: 44, teethWhiten: 28, lipTint: 8, cheekBlush: 0 },
+    desc: 'Xóa mụn, xóa quầng thâm, khử lóa kính & sáng mắt tự nhiên',
+    patch: { faceRelight: 32, autoHeal: 52, wrinkleSoften: 28, darkCircles: 65, eyeBrighten: 44, eyeCleanCatchlight: 40, glassesGlare: 40, teethWhiten: 28, lipTint: 8, cheekBlush: 0 },
   },
   {
     id: 'reset',
     name: 'Đặt lại 0',
     desc: 'Đưa toàn bộ thanh AI về mặc định',
-    patch: { faceRelight: 0, darkCircles: 0, eyeBrighten: 0, glassesGlare: 0, teethWhiten: 0, lipTint: 0, lipGloss: 0, eyebrowFill: 0, eyeshadow: 0, cheekBlush: 0, hairGloss: 0, hairTint: 'none', slimJaw: 0, eyeEnlarge: 0 },
+    patch: { faceRelight: 0, autoHeal: 0, wrinkleSoften: 0, darkCircles: 0, eyeBrighten: 0, eyeCleanCatchlight: 0, glassesGlare: 0, teethWhiten: 0, lipTint: 0, lipGloss: 0, eyebrowFill: 0, eyeshadow: 0, cheekBlush: 0, hairGloss: 0, hairVolume: 0, hairTint: 'none', slimJaw: 0, slimNose: 0, eyeEnlarge: 0, smileLift: 0 },
   },
 ]
 
@@ -237,6 +237,14 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
               />
 
               <label className="field__label">
+                AI Xóa mụn tự động: <b>{opts.autoHeal}%</b> · Xóa rãnh cười/nếp nhăn: <b>{opts.wrinkleSoften}%</b>
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.autoHeal} onChange={(e) => setOpts((o) => ({ ...o, autoHeal: Number(e.target.value) }))} />
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.wrinkleSoften} onChange={(e) => setOpts((o) => ({ ...o, wrinkleSoften: Number(e.target.value) }))} />
+              </div>
+
+              <label className="field__label">
                 Xóa quầng thâm & bọng mắt: <b>{opts.darkCircles}%</b>
               </label>
               <input
@@ -249,16 +257,12 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
               />
 
               <label className="field__label">
-                Sáng mắt & tạo ánh sao: <b>{opts.eyeBrighten}%</b>
+                Sáng mắt: <b>{opts.eyeBrighten}%</b> · Khử tia đỏ & Ánh sao mắt: <b>{opts.eyeCleanCatchlight}%</b>
               </label>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                disabled={faces.length === 0}
-                value={opts.eyeBrighten}
-                onChange={(e) => setOpts((o) => ({ ...o, eyeBrighten: Number(e.target.value) }))}
-              />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.eyeBrighten} onChange={(e) => setOpts((o) => ({ ...o, eyeBrighten: Number(e.target.value) }))} />
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.eyeCleanCatchlight} onChange={(e) => setOpts((o) => ({ ...o, eyeCleanCatchlight: Number(e.target.value) }))} />
+              </div>
 
               <label className="field__label">
                 Khử lóa kính mắt (Glare Remover): <b>{opts.glassesGlare}%</b>
@@ -273,28 +277,14 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
               />
 
               <label className="field__label">
-                Thon gọn hàm tự nhiên: <b>{opts.slimJaw}%</b>
+                Thon hàm: <b>{opts.slimJaw}%</b> · Thon mũi: <b>{opts.slimNose}%</b> · Mở mắt: <b>{opts.eyeEnlarge}%</b> · Nâng cười: <b>{opts.smileLift}%</b>
               </label>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                disabled={faces.length === 0}
-                value={opts.slimJaw}
-                onChange={(e) => setOpts((o) => ({ ...o, slimJaw: Number(e.target.value) }))}
-              />
-
-              <label className="field__label">
-                Mở to mắt tinh tế: <b>{opts.eyeEnlarge}%</b>
-              </label>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                disabled={faces.length === 0}
-                value={opts.eyeEnlarge}
-                onChange={(e) => setOpts((o) => ({ ...o, eyeEnlarge: Number(e.target.value) }))}
-              />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6 }}>
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.slimJaw} onChange={(e) => setOpts((o) => ({ ...o, slimJaw: Number(e.target.value) }))} />
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.slimNose} onChange={(e) => setOpts((o) => ({ ...o, slimNose: Number(e.target.value) }))} />
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.eyeEnlarge} onChange={(e) => setOpts((o) => ({ ...o, eyeEnlarge: Number(e.target.value) }))} />
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.smileLift} onChange={(e) => setOpts((o) => ({ ...o, smileLift: Number(e.target.value) }))} />
+              </div>
 
               <label className="field__label">
                 Trắng răng tự nhiên: <b>{opts.teethWhiten}%</b>
@@ -358,9 +348,9 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
               </div>
 
               <label className="field__label">
-                Bóng mượt tóc: <b>{opts.hairGloss}%</b> & Nhuộm tóc nhẹ
+                Bóng tóc: <b>{opts.hairGloss}%</b> · Phồng chân tóc: <b>{opts.hairVolume}%</b> & Nhuộm nhẹ
               </label>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input
                   type="range"
                   min={0}
@@ -369,6 +359,15 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
                   disabled={faces.length === 0}
                   value={opts.hairGloss}
                   onChange={(e) => setOpts((o) => ({ ...o, hairGloss: Number(e.target.value) }))}
+                />
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  style={{ flex: 1 }}
+                  disabled={faces.length === 0}
+                  value={opts.hairVolume}
+                  onChange={(e) => setOpts((o) => ({ ...o, hairVolume: Number(e.target.value) }))}
                 />
                 <select
                   className="input"

@@ -2,8 +2,11 @@ import { FaceLandmarker, FilesetResolver, type NormalizedLandmark } from '@media
 
 export interface FaceBeautyOptions {
   faceRelight: number // 0..100 (Illuminate face oval naturally)
+  autoHeal: number // 0..100 (Retouch4me-style auto AI skin blemish heal)
+  wrinkleSoften: number // 0..100 (Soften nasolabial folds, forehead & crow's feet)
   darkCircles: number // 0..100 (Lift & neutralize under-eye shadows)
-  eyeBrighten: number // 0..100 (Brighten eyes & crisp catchlight)
+  eyeBrighten: number // 0..100 (Brighten eyes & crisp iris contrast)
+  eyeCleanCatchlight: number // 0..100 (De-redden sclera veins & studio catchlight)
   glassesGlare: number // 0..100 (Evoto-style eyeglass specular glare remover)
   teethWhiten: number // 0..100 (De-yellow & brighten teeth)
   lipTint: number // 0..100 (Natural rosy lip enhancement)
@@ -13,16 +16,22 @@ export interface FaceBeautyOptions {
   eyeshadow: number // 0..100 (Soft studio eyeshadow & lash line)
   cheekBlush: number // 0..100 (Soft studio cheekbone blush)
   hairGloss: number // 0..100 (Silky hair sheen & contrast)
+  hairVolume: number // 0..100 (Evoto/Meitu crown hair volume & part-line fill)
   hairTint: 'none' | 'espresso' | 'chestnut' | 'ash_brown' | 'burgundy'
   slimJaw: number // 0..100 (Subtle natural jawline contour)
+  slimNose: number // 0..100 (Subtle nasal wing narrowing)
   eyeEnlarge: number // 0..100 (Subtle natural eye enlargement)
+  smileLift: number // 0..100 (Subtle mouth corner smile lift)
   showMesh: boolean
 }
 
 export const DEFAULT_FACE_BEAUTY: FaceBeautyOptions = {
   faceRelight: 0,
+  autoHeal: 0,
+  wrinkleSoften: 0,
   darkCircles: 0,
   eyeBrighten: 0,
+  eyeCleanCatchlight: 0,
   glassesGlare: 0,
   teethWhiten: 0,
   lipTint: 0,
@@ -32,9 +41,12 @@ export const DEFAULT_FACE_BEAUTY: FaceBeautyOptions = {
   eyeshadow: 0,
   cheekBlush: 0,
   hairGloss: 0,
+  hairVolume: 0,
   hairTint: 'none',
   slimJaw: 0,
+  slimNose: 0,
   eyeEnlarge: 0,
+  smileLift: 0,
   showMesh: false,
 }
 
@@ -55,6 +67,11 @@ const LEFT_EYEBROW = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46]
 const RIGHT_EYEBROW = [300, 293, 334, 296, 336, 285, 295, 282, 283, 276]
 const LEFT_UPPER_LID = [33, 246, 161, 160, 159, 158, 157, 173, 133, 55, 65, 52, 53, 46]
 const RIGHT_UPPER_LID = [263, 466, 388, 387, 386, 385, 384, 398, 362, 285, 295, 282, 283, 276]
+const LEFT_NASOLABIAL = [98, 203, 206, 216, 212, 202, 192, 207, 205, 36]
+const RIGHT_NASOLABIAL = [327, 423, 426, 436, 432, 422, 416, 427, 425, 266]
+const FOREHEAD_BAND = [10, 338, 297, 332, 284, 300, 293, 334, 296, 336, 9, 107, 66, 105, 63, 70, 54, 103, 67, 109]
+const LEFT_CROWS_FEET = [33, 130, 226, 113, 225, 46, 70, 156, 143, 111]
+const RIGHT_CROWS_FEET = [263, 359, 446, 342, 445, 276, 300, 383, 372, 340]
 
 const HAIR_TINT_RGB: Record<Exclude<FaceBeautyOptions['hairTint'], 'none'>, [number, number, number]> = {
   espresso: [52, 34, 26],
@@ -230,6 +247,77 @@ export function renderFaceBeauty(
     }
   }
 
+  // 1b. Auto AI Skin Blemish Heal & Wrinkle/Smile-Line Softener (Retouch4me / Evoto style)
+  if (options.autoHeal > 0 || options.wrinkleSoften > 0) {
+    const blurCanvas = document.createElement('canvas')
+    blurCanvas.width = w
+    blurCanvas.height = h
+    const bCtx = blurCanvas.getContext('2d')!
+    bCtx.filter = `blur(${Math.max(4, Math.round(faceSpan * 0.045))}px)`
+    bCtx.drawImage(source, 0, 0)
+    const bData = bCtx.getImageData(0, 0, w, h).data
+
+    if (options.autoHeal > 0) {
+      const skinOnlyMask = buildPolygonMask(
+        w,
+        h,
+        faces,
+        [FACE_OVAL],
+        Math.max(5, faceSpan * 0.05),
+        [LEFT_EYE, RIGHT_EYE, LEFT_EYEBROW, RIGHT_EYEBROW, OUTER_LIPS],
+      )
+      const amt = (options.autoHeal / 100) * 0.88
+      for (let p = 0; p < skinOnlyMask.length; p++) {
+        const m = skinOnlyMask[p] / 255
+        if (m < 0.02) continue
+        const i = p * 4
+        const r = d[i], g = d[i + 1], b = d[i + 2]
+        const br = bData[i], bg = bData[i + 1], bb = bData[i + 2]
+        const pLum = 0.299 * r + 0.587 * g + 0.114 * b
+        const bLum = 0.299 * br + 0.587 * bg + 0.114 * bb
+        const darkDiff = bLum - pLum
+        const redSpike = (r - g) - (br - bg)
+        // Target localized acne/blemish dark or reddish peaks while keeping pores intact
+        if ((darkDiff > 8 && darkDiff < 72) || (redSpike > 8 && redSpike < 55)) {
+          const conf = Math.min(1, Math.max((darkDiff - 8) / 22, (redSpike - 8) / 20))
+          const wgt = m * amt * conf
+          d[i] = Math.round(r * (1 - wgt) + br * wgt)
+          d[i + 1] = Math.round(g * (1 - wgt) + bg * wgt)
+          d[i + 2] = Math.round(b * (1 - wgt) + bb * wgt)
+        }
+      }
+    }
+
+    if (options.wrinkleSoften > 0) {
+      const wrinkleMask = buildPolygonMask(
+        w,
+        h,
+        faces,
+        [LEFT_NASOLABIAL, RIGHT_NASOLABIAL, FOREHEAD_BAND, LEFT_CROWS_FEET, RIGHT_CROWS_FEET],
+        Math.max(4, faceSpan * 0.045),
+        [LEFT_EYE, RIGHT_EYE, LEFT_EYEBROW, RIGHT_EYEBROW, OUTER_LIPS],
+      )
+      const amt = (options.wrinkleSoften / 100) * 0.72
+      for (let p = 0; p < wrinkleMask.length; p++) {
+        const m = wrinkleMask[p] / 255
+        if (m < 0.02) continue
+        const i = p * 4
+        const r = d[i], g = d[i + 1], b = d[i + 2]
+        const br = bData[i], bg = bData[i + 1], bb = bData[i + 2]
+        const pLum = 0.299 * r + 0.587 * g + 0.114 * b
+        const bLum = 0.299 * br + 0.587 * bg + 0.114 * bb
+        // Lift ONLY darker micro-crease shadow troughs so skin never turns plastic
+        if (bLum - pLum > 2.5) {
+          const trough = Math.min(1, (bLum - pLum) / 18)
+          const wgt = m * amt * trough
+          d[i] = Math.round(r * (1 - wgt) + br * wgt)
+          d[i + 1] = Math.round(g * (1 - wgt) + bg * wgt)
+          d[i + 2] = Math.round(b * (1 - wgt) + bb * wgt)
+        }
+      }
+    }
+  }
+
   // 2. Dark Circles / Under-Eye Shadow Lift
   if (options.darkCircles > 0) {
     const mask = buildPolygonMask(
@@ -277,6 +365,27 @@ export function renderFaceBeauty(
         d[i] = Math.max(0, Math.round(r * deep))
         d[i + 1] = Math.max(0, Math.round(g * deep))
         d[i + 2] = Math.max(0, Math.round(b * deep))
+      }
+    }
+  }
+
+  // 3a. Eye Sclera De-Reddening (Retouch4me Eyes vein cleaner)
+  if (options.eyeCleanCatchlight > 0) {
+    const eyeMask = buildPolygonMask(w, h, faces, [LEFT_EYE, RIGHT_EYE], Math.max(1, faceSpan * 0.012))
+    const amt = (options.eyeCleanCatchlight / 100) * 0.72
+    for (let p = 0; p < eyeMask.length; p++) {
+      const m = eyeMask[p] / 255
+      if (m < 0.02) continue
+      const i = p * 4
+      const r = d[i], g = d[i + 1], b = d[i + 2]
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b
+      // Target bright sclera pixels with reddish/yellowish veins
+      if (luma > 105 && r - b > 10) {
+        const wgt = m * amt * Math.min(1, (luma - 105) / 60)
+        const cleanW = Math.min(255, luma * 1.12 + 12)
+        d[i] = Math.round(r * (1 - wgt) + cleanW * wgt)
+        d[i + 1] = Math.round(g * (1 - wgt) + cleanW * wgt)
+        d[i + 2] = Math.round(b * (1 - wgt) + Math.min(255, cleanW + 4) * wgt)
       }
     }
   }
@@ -465,8 +574,14 @@ export function renderFaceBeauty(
 
   ctx.putImageData(img, 0, 0)
 
-  // 5b. Subtle Face Contour Warp (Slim Jaw & Eye Enlarge via smooth inverse mapping)
-  if (options.slimJaw > 0 || options.eyeEnlarge > 0) {
+  // 5b. Subtle Face Contour & Hair Volume Warp (Slim Jaw, Slim Nose, Eye Enlarge, Smile Lift, Hair Volume)
+  if (
+    options.slimJaw > 0 ||
+    options.slimNose > 0 ||
+    options.eyeEnlarge > 0 ||
+    options.smileLift > 0 ||
+    options.hairVolume > 0
+  ) {
     const srcSnap = ctx.getImageData(0, 0, w, h)
     const dstImg = ctx.createImageData(w, h)
     const s = srcSnap.data
@@ -544,6 +659,79 @@ export function renderFaceBeauty(
           }
         }
       }
+
+      if (options.slimNose > 0) {
+        const str = (options.slimNose / 100) * span * 0.055
+        const rad = span * 0.14
+        for (const idx of [129, 358]) {
+          const pt = face[idx]
+          if (!pt) continue
+          const ax = pt.x * w, ay = pt.y * h
+          const dirX = nose.x - ax
+          const sign = dirX >= 0 ? 1 : -1
+          const xMin = Math.max(0, Math.floor(ax - rad))
+          const xMax = Math.min(w - 1, Math.ceil(ax + rad))
+          const yMin = Math.max(0, Math.floor(ay - rad))
+          const yMax = Math.min(h - 1, Math.ceil(ay + rad))
+          for (let y = yMin; y <= yMax; y++) {
+            for (let x = xMin; x <= xMax; x++) {
+              const dist = Math.hypot(x - ax, y - ay)
+              if (dist >= rad) continue
+              const t = 1 - dist / rad
+              const disp = t * t * (3 - 2 * t) * str
+              sampleBilinear(x - sign * disp, y, (y * w + x) * 4)
+            }
+          }
+        }
+      }
+
+      if (options.smileLift > 0) {
+        const str = (options.smileLift / 100) * span * 0.045
+        const rad = span * 0.13
+        for (const idx of [61, 291]) {
+          const pt = face[idx]
+          if (!pt) continue
+          const ax = pt.x * w, ay = pt.y * h
+          const xMin = Math.max(0, Math.floor(ax - rad))
+          const xMax = Math.min(w - 1, Math.ceil(ax + rad))
+          const yMin = Math.max(0, Math.floor(ay - rad))
+          const yMax = Math.min(h - 1, Math.ceil(ay + rad))
+          for (let y = yMin; y <= yMax; y++) {
+            for (let x = xMin; x <= xMax; x++) {
+              const dist = Math.hypot(x - ax, y - ay)
+              if (dist >= rad) continue
+              const t = 1 - dist / rad
+              const disp = t * t * (3 - 2 * t) * str
+              // Lift mouth corners gently upward
+              sampleBilinear(x, y + disp, (y * w + x) * 4)
+            }
+          }
+        }
+      }
+
+      if (options.hairVolume > 0) {
+        const crown = face[10]
+        if (crown) {
+          const ax = crown.x * w
+          const ay = crown.y * h - span * 0.24
+          const rad = span * 0.65
+          const lift = (options.hairVolume / 100) * span * 0.11
+          const xMin = Math.max(0, Math.floor(ax - rad))
+          const xMax = Math.min(w - 1, Math.ceil(ax + rad))
+          const yMin = Math.max(0, Math.floor(ay - rad))
+          const yMax = Math.min(h - 1, Math.ceil(ay + rad * 0.55))
+          for (let y = yMin; y <= yMax; y++) {
+            for (let x = xMin; x <= xMax; x++) {
+              const dist = Math.hypot(x - ax, y - ay)
+              if (dist >= rad) continue
+              const t = 1 - dist / rad
+              const disp = t * t * (3 - 2 * t) * lift
+              // Inverse map: pull hair crown gently upward
+              sampleBilinear(x, y + disp, (y * w + x) * 4)
+            }
+          }
+        }
+      }
     }
     ctx.putImageData(dstImg, 0, 0)
   }
@@ -590,6 +778,31 @@ export function renderFaceBeauty(
       ctx.beginPath()
       ctx.ellipse(gx, gy, rx, ry, 0, 0, Math.PI * 2)
       ctx.fill()
+    }
+    ctx.restore()
+  }
+
+  // 6c. Crisp Studio Eye Catchlight Glint (Retouch4me Eyes style)
+  if (options.eyeCleanCatchlight > 0) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'screen'
+    const cAlpha = (options.eyeCleanCatchlight / 100) * 0.82
+    for (const face of faces) {
+      const span = Math.hypot((face[234].x - face[454].x) * w, (face[234].y - face[454].y) * h)
+      const dotR = Math.max(1.5, span * 0.016)
+      for (const eyePoly of [LEFT_EYE, RIGHT_EYE]) {
+        const c = centerOf(face, eyePoly, w, h)
+        const gx = c.x + dotR * 1.4
+        const gy = c.y - dotR * 1.1
+        const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, dotR * 1.8)
+        grad.addColorStop(0, `rgba(255, 255, 255, ${cAlpha})`)
+        grad.addColorStop(0.5, `rgba(240, 248, 255, ${cAlpha * 0.5})`)
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
+        ctx.fillStyle = grad
+        ctx.beginPath()
+        ctx.arc(gx, gy, dotR * 1.8, 0, Math.PI * 2)
+        ctx.fill()
+      }
     }
     ctx.restore()
   }

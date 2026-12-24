@@ -13,6 +13,7 @@ import {
   IconRefresh,
   IconScope,
   IconSidebar,
+  IconSparkles,
   IconSplit,
   IconUndo,
 } from './icons'
@@ -34,6 +35,7 @@ interface TopBarProps {
   onOpenLicense: () => void
   hasUpdate: boolean
   onOpenUpdate: () => void
+  onOpenAiScan: () => void
 }
 
 export function TopBar({
@@ -52,6 +54,7 @@ export function TopBar({
   onOpenLicense,
   hasUpdate,
   onOpenUpdate,
+  onOpenAiScan,
 }: TopBarProps) {
   const image = useEditor((s) => s.image)
   const loading = useEditor((s) => s.status === 'loading')
@@ -83,8 +86,8 @@ export function TopBar({
         <span className="topbar__name">
           ICTC <small>STUDIO PRO</small>
         </span>
-        <span className="version-badge" title="ICTC Studio Pro v3.3.1">
-          v3.3.1
+        <span className="version-badge" title="ICTC Studio Pro v3.5.0">
+          v3.5.0
         </span>
         <button
           type="button"
@@ -130,6 +133,16 @@ export function TopBar({
 
       {image && (
         <>
+          <button
+            type="button"
+            className="btn btn--ai-magic"
+            onClick={onOpenAiScan}
+            title="AI Quét từng điểm ảnh & lưới 468 điểm khuôn mặt — đề xuất 3 phương án ảnh đẹp nhất (Phím tắt A)"
+          >
+            <IconSparkles size={14} />
+            <span>AI Làm đẹp</span>
+          </button>
+
           <div className="topbar__group">
             <button
               className="btn btn--icon"

@@ -7,7 +7,54 @@ const svgPath = path.join(root, 'icon.svg')
 const pngPath = path.join(root, 'icon.png')
 const icoPath = path.join(root, 'icon.ico')
 
-const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
+const BMP_SIZES = [16, 24, 32, 48, 64, 128]
+
+/**
+ * Encodes raw top-down RGBA pixels into a Win32 32-bit BGRA DIB (BITMAPINFOHEADER + bottom-up BGRA + AND mask)
+ * required by NSIS, Windows Explorer Desktop/Start Menu shortcuts and legacy shell icon extractors.
+ */
+function encodeBmpDibEntry(rgba, size) {
+  const headerSize = 40
+  const xorBytes = size * size * 4
+  const andRowStride = Math.ceil(size / 32) * 4
+  const andBytes = andRowStride * size
+  const buf = Buffer.alloc(headerSize + xorBytes + andBytes)
+
+  // BITMAPINFOHEADER
+  buf.writeUInt32LE(headerSize, 0) // biSize
+  buf.writeInt32LE(size, 4) // biWidth
+  buf.writeInt32LE(size * 2, 8) // biHeight (doubled for XOR + AND masks in ICO spec)
+  buf.writeUInt16LE(1, 12) // biPlanes
+  buf.writeUInt16LE(32, 14) // biBitCount (32-bit BGRA)
+  buf.writeUInt32LE(0, 16) // biCompression (BI_RGB)
+  buf.writeUInt32LE(xorBytes + andBytes, 20) // biSizeImage
+
+  // Bottom-up BGRA pixel data
+  let dst = headerSize
+  for (let y = size - 1; y >= 0; y--) {
+    for (let x = 0; x < size; x++) {
+      const src = (y * size + x) * 4
+      buf[dst++] = rgba[src + 2] // B
+      buf[dst++] = rgba[src + 1] // G
+      buf[dst++] = rgba[src + 0] // R
+      buf[dst++] = rgba[src + 3] // A
+    }
+  }
+
+  // Bottom-up 1-bit AND transparency mask (1 = transparent, 0 = opaque)
+  const andBase = headerSize + xorBytes
+  for (let y = size - 1; y >= 0; y--) {
+    const rowOff = andBase + (size - 1 - y) * andRowStride
+    for (let x = 0; x < size; x++) {
+      const a = rgba[(y * size + x) * 4 + 3]
+      if (a < 16) {
+        buf[rowOff + (x >> 3)] |= 0x80 >> (x & 7)
+      }
+    }
+  }
+
+  return buf
+}
 
 function buildIco(entries) {
   const header = Buffer.alloc(6)
@@ -50,16 +97,39 @@ async function main() {
     fs.writeFileSync(pngPath, png512)
 
     const icoEntries = []
-    for (const size of ICO_SIZES) {
-      await page.setViewportSize({ width: size, height: size })
-      await page.setContent(
-        `<!doctype html><html><body style="margin:0;padding:0;background:transparent;overflow:hidden;width:${size}px;height:${size}px"><div style="width:${size}px;height:${size}px">${svg.replace(/width="512" height="512"/, `width="${size}" height="${size}"`)}</div></body></html>`,
+
+    // 1. Classic 32-bit BGRA BMP/DIB frames for 16..128px (100% NSIS & Win32 Explorer compatible)
+    const dataUrl = `data:image/png;base64,${png512.toString('base64')}`
+    for (const size of BMP_SIZES) {
+      const rgba = await page.evaluate(
+        async ({ url, sz }) => {
+          const img = new Image()
+          img.src = url
+          await img.decode()
+          const c = document.createElement('canvas')
+          c.width = sz
+          c.height = sz
+          const ctx = c.getContext('2d')
+          ctx.imageSmoothingEnabled = true
+          ctx.imageSmoothingQuality = 'high'
+          ctx.drawImage(img, 0, 0, sz, sz)
+          return Array.from(ctx.getImageData(0, 0, sz, sz).data)
+        },
+        { url: dataUrl, sz: size },
       )
-      const buf = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } })
-      icoEntries.push({ size, data: buf })
+      icoEntries.push({ size, data: encodeBmpDibEntry(Uint8Array.from(rgba), size) })
     }
+
+    // 2. High-DPI 256x256 PNG frame (Windows Vista/10/11 large tile standard)
+    await page.setViewportSize({ width: 256, height: 256 })
+    await page.setContent(
+      `<!doctype html><html><body style="margin:0;padding:0;background:transparent;overflow:hidden;width:256px;height:256px"><div style="width:256px;height:256px">${svg.replace(/width="512" height="512"/, 'width="256" height="256"')}</div></body></html>`,
+    )
+    const png256 = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: 256, height: 256 } })
+    icoEntries.push({ size: 256, data: png256 })
+
     fs.writeFileSync(icoPath, buildIco(icoEntries))
-    console.log(`Generated ${pngPath} (${png512.length} bytes) and ${icoPath} (${icoEntries.length} sizes)`)
+    console.log(`Generated Win32 Hybrid ICO (${BMP_SIZES.length} BMP + 1 PNG 256px) -> ${icoPath}`)
   } finally {
     await browser.close()
   }

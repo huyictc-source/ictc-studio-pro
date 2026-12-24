@@ -28,6 +28,11 @@ export interface LicenseInfo {
 export interface LicenseStatus {
   activated: boolean
   locked: boolean
+  trialActive: boolean
+  trialExpired: boolean
+  trialDaysLeft: number
+  trialEndsAt: string | null
+  trialTotalDays: number
   serverConfigured: boolean
   offlineExpired: boolean
   hwid: string

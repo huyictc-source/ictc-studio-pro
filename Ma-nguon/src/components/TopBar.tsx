@@ -88,8 +88,8 @@ export function TopBar({
         <span className="topbar__name">
           ICTC <small>STUDIO PRO</small>
         </span>
-        <span className="version-badge" title="ICTC Studio Pro v3.10.0">
-          v3.10.0
+        <span className="version-badge" title="ICTC Studio Pro v3.11.0">
+          v3.11.0
         </span>
         <button
           type="button"
@@ -106,17 +106,28 @@ export function TopBar({
           className={`btn${licenseStatus?.activated ? ' btn--active' : ''}`}
           style={{ height: 26, padding: '0 8px', fontSize: 10.5 }}
           onClick={onOpenLicense}
-          title="Quản lý mã bản quyền & xem mã máy HWID"
+          title={
+            licenseStatus?.activated
+              ? 'Bản quyền Pro đã kích hoạt — bấm để xem chi tiết'
+              : licenseStatus?.trialActive
+                ? `Đang dùng thử miễn phí (còn ${licenseStatus.trialDaysLeft} ngày) — bấm để nhập Mã Pro`
+                : 'Hết dùng thử — bấm để mua & kích hoạt bản Pro'
+          }
         >
           {licenseStatus?.activated ? (
             <>
               <IconCheck size={13} />
               <span>{licenseStatus.license?.plan.toUpperCase()}</span>
             </>
+          ) : licenseStatus?.trialActive ? (
+            <>
+              <IconKey size={13} />
+              <span>Dùng thử · {licenseStatus.trialDaysLeft} ngày</span>
+            </>
           ) : (
             <>
               <IconKey size={13} />
-              <span>Bản quyền</span>
+              <span>Mua Pro</span>
             </>
           )}
         </button>

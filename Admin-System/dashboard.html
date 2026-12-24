@@ -61,7 +61,7 @@
     <section class="panel">
       <div class="panel-head">
         <h2>1. Cấp Mã Bản Quyền Mới (License Key) & Quản Lý Khách Hàng</h2>
-        <button onclick="document.getElementById('fKey').value=genKey()">Tạo mã ngẫu nhiên</button>
+        <button onclick="const k=genKey();document.getElementById('fKey').value=k;navigator.clipboard?.writeText(k);alert('Đã tạo & sao chép Mã Pro hợp lệ (dùng được cả Offline & Online):\n\n'+k)">+ Tạo & Copy Key Pro ngay</button>
       </div>
       <div class="form-grid">
         <input id="fKey" placeholder="Mã Key (tự tạo nếu trống)" />
@@ -105,10 +105,29 @@
     $('sbUrl').value = localStorage.getItem('ictc_sb_url') || ''
     $('sbKey').value = localStorage.getItem('ictc_sb_key') || ''
 
+    function computeKeyCheck(seg1, seg2) {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+      const input = `ICTC-PRO-2026-KEY::STUDIO-SIGN-V1:${seg1}-${seg2}`
+      let h1 = 0x811c9dc5
+      let h2 = 0x9e3779b9
+      for (let i = 0; i < input.length; i++) {
+        const c = input.charCodeAt(i)
+        h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0
+        h2 = Math.imul((h2 + c) ^ (h1 >>> 13), 0x85ebca6b) >>> 0
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 0x85ebca6b) >>> 0
+      h2 = Math.imul(h2 ^ (h2 >>> 15), 0xc2b2ae35) >>> 0
+      let out = ''
+      let v = (h1 ^ h2) >>> 0
+      for (let i = 0; i < 4; i++) out += chars[(v >>> (i * 5)) & 31]
+      return out
+    }
+
     function genKey() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
       const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
-      return `ICTC-${seg()}-${seg()}-${seg()}`
+      const s1 = seg(), s2 = seg()
+      return `ICTC-${s1}-${s2}-${computeKeyCheck(s1, s2)}`
     }
 
     function saveConfig() {

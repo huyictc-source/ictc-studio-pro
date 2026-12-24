@@ -35,8 +35,8 @@ export function LicenseDialog({
         onStatusChange(res.status)
         setInfo(
           res.localOnly
-            ? 'Đã lưu mã kích hoạt cục bộ (chưa gắn máy chủ Supabase trong license-config.json).'
-            : 'Kích hoạt bản quyền thành công!',
+            ? 'Kích hoạt bản quyền Pro thành công! Chúc bạn sáng tạo ảnh đẹp cùng ICTC Studio Pro.'
+            : 'Kích hoạt bản quyền Pro trực tuyến thành công!',
         )
       }
     } finally {
@@ -69,7 +69,11 @@ export function LicenseDialog({
         aria-label="Quản lý Bản quyền ICTC Studio Pro"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="dialog__head">Quản lý Bản quyền & Kích hoạt (ICTC Studio Pro)</div>
+        <div className="dialog__head">
+          {locked
+            ? 'Hết hạn dùng thử 7 ngày — Kích hoạt ICTC Studio Pro'
+            : 'Bản Quyền & Kích Hoạt Pro (ICTC Studio Pro)'}
+        </div>
         <div className="dialog__body ai-form">
           {!bridge ? (
             <p className="ai-note">
@@ -82,12 +86,23 @@ export function LicenseDialog({
                   Trạng thái:{' '}
                   <strong>
                     {status?.activated
-                      ? `✓ Đã kích hoạt (${status.license?.plan.toUpperCase()})`
-                      : status?.serverConfigured
-                        ? 'Chưa kích hoạt'
-                        : 'Chế độ tự do (Chưa cấu hình máy chủ quản trị)'}
+                      ? `✓ Đã kích hoạt bản quyền ${status.license?.plan.toUpperCase()} (Không giới hạn)`
+                      : status?.trialActive
+                        ? `Đang dùng thử miễn phí · Còn ${status.trialDaysLeft}/${status.trialTotalDays} ngày`
+                        : 'Hết thời gian dùng thử 7 ngày — Cần nhập Mã Pro để tiếp tục'}
                   </strong>
                 </div>
+                {status?.trialActive && status.trialEndsAt && (
+                  <div style={{ marginTop: 4, color: '#cbd5e1', fontSize: 11.5 }}>
+                    Hạn dùng thử đến:{' '}
+                    <strong>{new Date(status.trialEndsAt).toLocaleDateString('vi-VN')}</strong> · Muốn sử dụng vĩnh viễn không giới hạn, hãy mua Mã Bản Quyền Pro.
+                  </div>
+                )}
+                {locked && (
+                  <div style={{ marginTop: 6, color: '#fca5a5', fontSize: 11.5 }}>
+                    Thời gian dùng thử 7 ngày trên máy này đã kết thúc. Gửi <strong>Mã máy (HWID)</strong> bên dưới cho đội ngũ ICTC để nhận Mã kích hoạt Pro.
+                  </div>
+                )}
                 {status?.activated && status.license && (
                   <div style={{ marginTop: 4 }}>
                     Khách hàng: <strong>{status.license.customerName}</strong>
@@ -144,7 +159,7 @@ export function LicenseDialog({
                 <div style={{ flex: 1 }} />
                 {!locked && (
                   <button type="button" className="btn" disabled={busy} onClick={onClose}>
-                    Đóng
+                    {status?.trialActive ? `Tiếp tục dùng thử (${status.trialDaysLeft} ngày)` : 'Đóng'}
                   </button>
                 )}
                 <button
@@ -153,7 +168,7 @@ export function LicenseDialog({
                   disabled={busy || !keyInput.trim()}
                   onClick={() => void handleActivate()}
                 >
-                  {busy ? 'Đang kiểm tra…' : 'Kích hoạt bản quyền'}
+                  {busy ? 'Đang kiểm tra…' : 'Kích hoạt bản Pro'}
                 </button>
               </div>
             </>

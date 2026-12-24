@@ -1,8 +1,8 @@
-ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.10.0 (447 BỘ MÀU PRO & ICT FILM 02–05 · TĂNG NÉT HD)
+ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.11.0 (447 BỘ MÀU PRO · DÙNG THỬ 7 NGÀY · PRO LICENSE)
 KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN QUYỀN CẤP ĐỘ 2
 
 1. FILE CÀI ĐẶT CHUẨN WINDOWS x64 (SemVer + Arch):
-   Bo-cai-dat\ICTC-Studio-Pro-3.10.0-win-x64-Setup.exe
+   Bo-cai-dat\ICTC-Studio-Pro-3.11.0-win-x64-Setup.exe
 
 2. BẢN CHẠY NGAY (PORTABLE, KHÔNG CẦN CÀI):
    Chuong-trinh\ICTC-Studio-Pro.exe
@@ -13,7 +13,8 @@ KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN 
    - Bản quyền & giấy phép mã nguồn mở: COPYRIGHT-AND-LICENSES.md
    - Mã kiểm tra toàn vẹn tệp cài đặt: Bo-cai-dat\SHA256SUMS.txt
 
-KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v3.10.0:
+KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v3.11.0:
+- CHẾ ĐỘ THƯƠNG MẠI: DÙNG THỬ 7 NGÀY MIỄN PHÍ + KÍCH HOẠT MÃ BẢN QUYỀN PRO: Tự động đếm ngược 7 ngày dùng thử đầy đủ tính năng (ký HMAC-SHA256 gắn mã máy HWID, chống tua ngược đồng hồ Windows). Sau 7 ngày, ứng dụng tự khóa và yêu cầu nhập Mã Pro hợp lệ (được tạo từ Admin-System\dashboard.html, kiểm tra chữ ký toán học ngay cả khi không có mạng, đồng thời hỗ trợ kết nối Supabase để quản trị trực tuyến).
 - NẠP ĐẦY ĐỦ 44 BỘ MÀU ICT FILM 05 (ICT F01 → F44 — TỔNG 447 BỘ MÀU, 100 BỘ ICT FILM): Tích hợp trọn bộ 8 nhóm màu chuyên sâu: ICT F • 01 · Màu nền (11 giả lập phim Provia, Velvia, Astia, Classic Chrome, Reala Ace, Pro Neg, Classic Neg, Nostalgic Neg, Eterna, Bleach Bypass), ICT F • 02 · Đơn sắc (9 bộ ACROS & Monochrome kèm lọc màu Đỏ/Vàng/Xanh lá + Sepia), cùng 6 nhóm chủ đề Việt Nam (Đà Lạt, Tết, Chân dung, Cà phê, Biển, Rừng).
 - NÂNG CẤP ENGINE ĐƠN SẮC B&W GRAYMIXER: Hỗ trợ đầy đủ 8 kênh GrayMixerRed..Magenta khi chuyển Đen trắng trong cả kho preset và trình nhập .XMP trực tiếp, tái tạo đúng hiệu ứng kính lọc màu Đỏ/Vàng/Xanh lá trên phim đen trắng ACROS.
 - NẠP ĐẦY ĐỦ 56 BỘ MÀU ICT FILM 02–04 (ICT 16 ĐẾN ICT 71 — TỔNG 403 BỘ MÀU): Tích hợp trọn bộ 3 nhóm màu cao cấp ICT Film 02 (18 màu cưới/chân dung/đời thường), ICT Film 03 (20 màu phim/du lịch/phố đêm/tiệc tối) và ICT Film 04 - Trong trẻo (18 màu trong trẻo tinh khiết, sáng da, bảo toàn chi tiết vùng sáng) giữ nguyên đầy đủ Tone Curve, 8 kênh HSL và 3-Way Color Grading (Lift/Gamma/Gain).

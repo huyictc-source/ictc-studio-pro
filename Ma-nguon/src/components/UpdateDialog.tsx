@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { IconClose, IconDownload, IconRefresh } from './icons'
+import { useEditor } from '../state/editorStore'
+import { downloadBlob } from '../lib/export'
 import type { UpdateCheckResult } from '../types/desktop'
 
 function formatSize(bytes: number): string {
@@ -17,9 +19,11 @@ export function UpdateDialog({
   onResultChange: (res: UpdateCheckResult) => void
   onClose: () => void
 }) {
+  const image = useEditor((s) => s.image)
   const [result, setResult] = useState<UpdateCheckResult | null>(initialResult)
   const [checking, setChecking] = useState(false)
   const [downloading, setDownloading] = useState(false)
+  const [confirmSave, setConfirmSave] = useState(false)
   const [progress, setProgress] = useState(0)
   const [downloadMsg, setDownloadMsg] = useState('')
   const [errMsg, setErrMsg] = useState('')
@@ -27,7 +31,7 @@ export function UpdateDialog({
   const runCheck = async () => {
     const bridge = window.sacDesktop
     if (!bridge) {
-      setErrMsg('Tính năng kiểm tra cập nhật chỉ hoạt động trên bản Desktop Windows (.exe).')
+      setErrMsg('Tính năng kiểm tra cập nhật chỉ hoạt động trên ứng dụng Windows (.exe).')
       return
     }
     setChecking(true)
@@ -60,39 +64,62 @@ export function UpdateDialog({
     })
   }, [])
 
-  const handleDownload = async () => {
+  const saveCurrentProject = () => {
+    const s = useEditor.getState()
+    if (!s.image) return
+    const payload = JSON.stringify(
+      {
+        format: 'sac-recipe',
+        version: 1,
+        adjustments: s.edit.adjustments,
+        grade: { ...s.edit.grade, secondaries: [] },
+      },
+      null,
+      2,
+    )
+    downloadBlob(
+      new Blob([payload], { type: 'application/json' }),
+      `${s.image.name}.ictc.json`,
+    )
+  }
+
+  const startDownloadAndInstall = async (shouldSaveFirst: boolean) => {
     const bridge = window.sacDesktop
     if (!bridge || !result) return
+    setConfirmSave(false)
+    if (shouldSaveFirst) {
+      saveCurrentProject()
+      await new Promise((r) => setTimeout(r, 450))
+    }
     setDownloading(true)
     setProgress(0)
     setErrMsg('')
-    setDownloadMsg('Đang kết nối máy chủ tải bộ cài…')
+    setDownloadMsg('Đang kết nối máy chủ cập nhật…')
     try {
       await bridge.downloadAndInstallUpdate({
         downloadUrl: result.downloadUrl,
         assetApiUrl: result.assetApiUrl,
         assetName: result.assetName,
         assetSize: result.assetSize,
+        quitAfterLaunch: true,
       })
-      setDownloadMsg('Đã tải xong và khởi chạy bộ cài đặt mới!')
+      setDownloadMsg('Đã tải xong! Đang đóng ứng dụng và khởi chạy trình cài đặt mới…')
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : 'Tải bộ cài thất bại.')
-    } finally {
       setDownloading(false)
     }
   }
 
-  const handleOpenReleases = async () => {
-    const bridge = window.sacDesktop
-    if (bridge) {
-      await bridge.openReleasesPage(result?.releaseUrl)
-    } else if (result?.releaseUrl) {
-      window.open(result.releaseUrl, '_blank', 'noopener,noreferrer')
+  const handleInstallClick = () => {
+    if (image) {
+      setConfirmSave(true)
+    } else {
+      void startDownloadAndInstall(false)
     }
   }
 
   return (
-    <div className="backdrop" onClick={onClose}>
+    <div className="backdrop" onClick={() => !downloading && onClose()}>
       <div
         className="dialog ai-dialog"
         role="dialog"
@@ -102,24 +129,25 @@ export function UpdateDialog({
       >
         <div className="dialog__head">
           <span>Cập Nhật Phiên Bản · ICTC Studio Pro</span>
-          <button type="button" className="btn btn--icon" onClick={onClose} aria-label="Đóng">
+          <button
+            type="button"
+            className="btn btn--icon"
+            disabled={downloading}
+            onClick={onClose}
+            aria-label="Đóng"
+          >
             <IconClose />
           </button>
         </div>
 
         <div className="dialog__body ai-form">
           <div className="ai-path">
-            Phiên bản hiện tại: <strong>v{result?.currentVersion ?? '2.0.0'}</strong>
-            {result?.repo && (
-              <>
-                {' '}· Kho nguồn: <code>{result.repo}</code>
-              </>
-            )}
+            Phiên bản hiện tại: <strong>v{result?.currentVersion ?? '3.3.1'}</strong>
           </div>
 
-          {checking && <p className="ai-note">Đang kiểm tra bản phát hành mới nhất từ GitHub Releases…</p>}
+          {checking && <p className="ai-note">Đang kiểm tra phiên bản mới nhất từ máy chủ ICTC…</p>}
 
-          {!checking && result?.ok && result.hasUpdate && (
+          {!checking && result?.ok && result.hasUpdate && !confirmSave && (
             <div className="lumato-tool-box">
               <strong style={{ display: 'block', fontSize: 13, marginBottom: 4, color: 'var(--text)' }}>
                 Có bản cập nhật mới: v{result.latestVersion}
@@ -128,6 +156,41 @@ export function UpdateDialog({
               <p className="ai-note" style={{ whiteSpace: 'pre-wrap', maxHeight: 160, overflow: 'auto' }}>
                 {result.notes || 'Bản nâng cấp mới với cải tiến giao diện, màu sắc và hiệu năng.'}
               </p>
+            </div>
+          )}
+
+          {confirmSave && result?.ok && (
+            <div className="lumato-tool-box" style={{ borderColor: 'var(--accent)' }}>
+              <strong style={{ display: 'block', fontSize: 13, marginBottom: 6, color: 'var(--text)' }}>
+                Lưu dự án trước khi đóng ứng dụng & cập nhật?
+              </strong>
+              <p className="ai-note" style={{ marginBottom: 12 }}>
+                Bạn đang mở ảnh <strong>{image?.name}</strong>. Ứng dụng sẽ tự động đóng lại để cài đặt phiên bản{' '}
+                <strong>v{result.latestVersion}</strong>. Bạn có muốn lưu công thức chỉnh sửa (.ictc.json) trước khi cập nhật không?
+              </p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => void startDownloadAndInstall(true)}
+                >
+                  Lưu dự án & Cập nhật ngay
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void startDownloadAndInstall(false)}
+                >
+                  Không lưu, Đóng & Cập nhật
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setConfirmSave(false)}
+                >
+                  Hủy
+                </button>
+              </div>
             </div>
           )}
 
@@ -156,25 +219,24 @@ export function UpdateDialog({
             </div>
           )}
 
-          <div className="ai-footer" style={{ marginTop: 4 }}>
-            <button type="button" className="btn" onClick={runCheck} disabled={checking || downloading}>
-              <IconRefresh size={14} /> Kiểm tra lại
-            </button>
-            <button type="button" className="btn" onClick={handleOpenReleases} disabled={downloading}>
-              Mở GitHub Releases
-            </button>
-            {result?.ok && result.hasUpdate && (result.downloadUrl || result.assetApiUrl) && (
-              <button
-                type="button"
-                className="btn btn--primary"
-                style={{ marginLeft: 'auto' }}
-                onClick={handleDownload}
-                disabled={downloading}
-              >
-                <IconDownload size={14} /> Tải & Cài đặt ngay
+          {!confirmSave && (
+            <div className="ai-footer" style={{ marginTop: 4 }}>
+              <button type="button" className="btn" onClick={runCheck} disabled={checking || downloading}>
+                <IconRefresh size={14} /> Kiểm tra lại
               </button>
-            )}
-          </div>
+              {result?.ok && result.hasUpdate && (result.downloadUrl || result.assetApiUrl) && (
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  style={{ marginLeft: 'auto' }}
+                  onClick={handleInstallClick}
+                  disabled={downloading}
+                >
+                  <IconDownload size={14} /> Tải & Cài đặt ngay
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

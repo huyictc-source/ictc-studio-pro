@@ -59,6 +59,7 @@ export interface UpdateDownloadRequest {
   assetApiUrl?: string
   assetName?: string
   assetSize?: number
+  quitAfterLaunch?: boolean
 }
 
 export interface UpdateProgress {

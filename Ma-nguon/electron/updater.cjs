@@ -1,6 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
+const { spawn } = require('node:child_process')
 const { shell } = require('electron')
 
 const DEFAULT_CONFIG = {
@@ -101,12 +102,12 @@ function createUpdater(app, currentVersion) {
           repo,
           releaseUrl: fallbackUrl,
           error:
-            'Kho GitHub đang đặt chế độ Riêng tư (Private). Bấm "Mở GitHub Releases" để tải bản mới hoặc thêm githubToken trong update-config.json để cập nhật 1 chạm.',
+            'Chưa thể kết nối máy chủ cập nhật. Vui lòng kiểm tra kết nối mạng hoặc thử lại sau.',
         }
       }
 
       if (!res.ok) {
-        throw new Error(`Không kiểm tra được bản cập nhật từ GitHub (HTTP ${res.status}).`)
+        throw new Error(`Không kiểm tra được bản cập nhật (mã ${res.status}).`)
       }
 
       const release = await res.json()
@@ -200,9 +201,24 @@ function createUpdater(app, currentVersion) {
     }
 
     onProgress?.({ percent: 100, downloaded, total: total || downloaded })
-    const openErr = await shell.openPath(destPath)
-    if (openErr) {
-      throw new Error(`Đã tải về ${destPath} nhưng không tự mở được bộ cài: ${openErr}`)
+    try {
+      const child = spawn(destPath, [], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: false,
+      })
+      child.unref()
+    } catch {
+      const openErr = await shell.openPath(destPath)
+      if (openErr) {
+        throw new Error(`Đã tải về ${destPath} nhưng không tự mở được bộ cài: ${openErr}`)
+      }
+    }
+
+    if (payload?.quitAfterLaunch !== false) {
+      setTimeout(() => {
+        app.quit()
+      }, 650)
     }
     return { ok: true, filePath: destPath }
   }

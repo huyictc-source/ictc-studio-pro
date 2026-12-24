@@ -83,14 +83,14 @@ export function TopBar({
         <span className="topbar__name">
           ICTC <small>STUDIO PRO</small>
         </span>
-        <span className="version-badge" title="ICTC Studio Pro v3.3.0">
-          v3.3.0
+        <span className="version-badge" title="ICTC Studio Pro v3.3.1">
+          v3.3.1
         </span>
         <button
           type="button"
           className={`btn btn--update${hasUpdate ? ' btn--active' : ''}`}
           onClick={onOpenUpdate}
-          title={hasUpdate ? 'Có phiên bản mới — bấm để cập nhật' : 'Kiểm tra cập nhật từ GitHub Releases'}
+          title={hasUpdate ? 'Có phiên bản mới — bấm để cập nhật' : 'Kiểm tra phiên bản mới nhất'}
         >
           <IconRefresh size={13} />
           <span className="btn--wide-only">{hasUpdate ? 'Có bản mới' : 'Cập nhật'}</span>

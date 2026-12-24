@@ -1,8 +1,8 @@
-ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.3.0 (240 BỘ MÀU CHUYÊN NGHIỆP & PHONG CẢNH · ICON HỆ SINH THÁI ICTC)
+ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.3.1 (240 BỘ MÀU CHUYÊN NGHIỆP & PHONG CẢNH · ICON HỆ SINH THÁI ICTC)
 KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN QUYỀN CẤP ĐỘ 2
 
 1. FILE CÀI ĐẶT CHUẨN WINDOWS x64 (SemVer + Arch):
-   Bo-cai-dat\ICTC-Studio-Pro-3.3.0-win-x64-Setup.exe
+   Bo-cai-dat\ICTC-Studio-Pro-3.3.1-win-x64-Setup.exe
 
 2. BẢN CHẠY NGAY (PORTABLE, KHÔNG CẦN CÀI):
    Chuong-trinh\ICTC-Studio-Pro.exe

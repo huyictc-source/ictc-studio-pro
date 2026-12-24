@@ -479,7 +479,7 @@ export function LooksPanel() {
       )}
 
       <p className="looks-note">
-        400+ bộ màu đa tầng độc lập (Color Density + Film Print 2383 + 3-Way Wheels + Curve + Calibration + HSL), xử lý 100% tại máy.
+        340+ bộ màu đa tầng độc lập (Color Density + Film Print 2383 + 3-Way Wheels + Curve + Calibration + HSL), xử lý 100% tại máy.
       </p>
     </aside>
   )

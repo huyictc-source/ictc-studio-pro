@@ -61,7 +61,7 @@ export function Dropzone() {
       }}
     >
       <div className="dropzone__inner ictc-welcome">
-        <span className="ictc-welcome__pill">ICTC STUDIO PRO v3.0.0 · 200+ BỘ MÀU VIP & CỔ ĐIỂN · HALDCLUT .PNG · ĐÈN 3D RELIGHT AI</span>
+        <span className="ictc-welcome__pill">ICTC STUDIO PRO v3.2.0 · 200 BỘ MÀU VIP · MAKEUP PRO · THAY ÁO ẢNH THẺ · VÓC DÁNG · PHỦ NẮNG FX</span>
         <div className="dropzone__icon">
           <IconImage />
         </div>

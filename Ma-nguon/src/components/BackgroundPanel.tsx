@@ -24,6 +24,7 @@ export function BackgroundPanel({
   onOpenSky,
   onOpenBokeh,
   onOpenRelight,
+  onOpenOverlay,
   onOpenTemplates,
   onOpenAiUpscale,
   onExport,
@@ -32,6 +33,7 @@ export function BackgroundPanel({
   onOpenSky: () => void
   onOpenBokeh: () => void
   onOpenRelight: () => void
+  onOpenOverlay: () => void
   onOpenTemplates: () => void
   onOpenAiUpscale: () => void
   onExport: () => void
@@ -141,6 +143,18 @@ export function BackgroundPanel({
                 <small>{fx.category}</small>
               </button>
             ))}
+          </div>
+        </section>
+
+        <section className="group">
+          <h2 className="group__title">Phủ Ánh Nắng & Hiệu Ứng Ngoại Cảnh</h2>
+          <div className="lumato-tool-box">
+            <p className="panel__note" style={{ marginTop: 0 }}>
+              Kéo thả tâm Tia nắng xiên, Lens Flare điện ảnh, Hạt Bokeh bay, Cánh hoa anh đào, Tuyết rơi, Mưa nhẹ & Pháo hoa.
+            </p>
+            <button type="button" className="btn btn--primary" style={{ width: '100%' }} onClick={onOpenOverlay}>
+              <IconSparkles size={15} /> Mở Studio Phủ Nắng & Ngoại Cảnh
+            </button>
           </div>
         </section>
 

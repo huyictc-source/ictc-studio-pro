@@ -1,8 +1,8 @@
-ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.0.0 (PRO COLOR SCIENCE, 200+ PRESETS & AI 3D STUDIO)
+ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.2.0 (FULL PORTRAIT, BODY, ID ATTIRE & OVERLAYS)
 KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN QUYỀN CẤP ĐỘ 2
 
 1. FILE CÀI ĐẶT CHUẨN WINDOWS x64 (SemVer + Arch):
-   Bo-cai-dat\ICTC-Studio-Pro-3.0.0-win-x64-Setup.exe
+   Bo-cai-dat\ICTC-Studio-Pro-3.2.0-win-x64-Setup.exe
 
 2. BẢN CHẠY NGAY (PORTABLE, KHÔNG CẦN CÀI):
    Chuong-trinh\ICTC-Studio-Pro.exe
@@ -13,7 +13,11 @@ KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN 
    - Bản quyền & giấy phép mã nguồn mở: COPYRIGHT-AND-LICENSES.md
    - Mã kiểm tra toàn vẹn tệp cài đặt: Bo-cai-dat\SHA256SUMS.txt
 
-KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v3.0.0:
+KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v3.2.0:
+- THAY TRANG PHỤC ẢNH THẺ 1 CHẠM (ID ATTIRE STUDIO): 6 mẫu trang phục vector sắc nét (Vest Nam Đen/Navy, Sơ mi Nam/Nữ Trắng, Vest Nữ Công Sở, Áo Dài Trắng) kèm thanh căn cao/thấp cổ áo & cỡ vai ngay trong Studio Ảnh thẻ 300 DPI.
+- STUDIO VÓC DÁNG & KÉO DÀI CHÂN (BODY & LEG STRETCH): Kéo dài chân thông minh theo 2 vạch hông/cổ chân (không méo khuôn mặt) kết hợp Cọ Bóp eo / Gọt dáng (Liquify Push) mượt mà.
+- MAKEUP PRO & XỬ LÝ TÓC (AI 468 ĐIỂM): Bổ sung Đậm lông mày, Phấn mắt Studio, Bóng môi 3D và Làm bóng mượt / Nhuộm tóc nhẹ 4 tông ngay trong AI Khuôn mặt.
+- STUDIO PHỦ ÁNH NẮNG & HIỆU ỨNG NGOẠI CẢNH (OPTICAL OVERLAYS): Kéo thả tâm Tia nắng xiên (God Rays), Lóa ống kính (Lens Flare), Hạt Bokeh bay, Cánh hoa anh đào, Tuyết rơi, Mưa nhẹ & Pháo hoa đêm (100% thiết kế thuật toán độc lập bản quyền).
 - KHOA HỌC MÀU PHIM 16-BIT GPU (DEHANCER + CAPTURE ONE + EVOTO): Độ đậm màu trừ quang học (Color Density), Nén phim chiếu rạp 2383 / AgX (Film Print), Đồng đều tông da chuẩn Studio (Skin Uniformity) và chế độ AI Adaptive Color Look tự cân sáng/WB trước khi áp màu.
 - KHO 200+ BỘ MÀU BẢN QUYỀN ĐỘC LẬP + NẠP HALDCLUT .PNG + KHO MÀU CÁ NHÂN: Bổ sung 84 bộ màu mới (VIP Tạp chí, Phim Cổ Điển 35mm/120mm, Du lịch, Phong cảnh hùng vĩ, Trong trẻo Nhật-Hàn Glass Skin, Newborn & Gia đình), hỗ trợ nạp trực tiếp HaldCLUT .png chuẩn RawTherapee/GitHub, lưu/xuất gói màu cá nhân (.ictc-pack.json) và phím tắt [ / ] duyệt màu siêu tốc.
 - AI CHÂN DUNG & ÁNH SÁNG 3D CỤC BỘ (0 CREDIT): Khử lóa kính mắt (Glasses Glare Remover), Thon gọn hàm & mở to mắt tinh tế (468 điểm MediaPipe), Cọ Xóa tóc con bay (Stray Hair Cleanup), Đèn 3D Relight AI & Sương mù thể tích 3D Atmosphere AI (Phím tắt R).

@@ -8,6 +8,7 @@ import {
   renderIdPhotoCrop,
   replaceBackgroundOnCanvas,
 } from '../lib/idPhoto'
+import { ID_ATTIRES, drawIdAttire, type IdAttireId } from '../lib/idAttire'
 
 const PREVIEW_MAX_EDGE = 720
 
@@ -31,6 +32,9 @@ export function IdPhotoDialog({ onClose }: { onClose: () => void }) {
   const [zoom, setZoom] = useState(1.08)
   const [offsetX, setOffsetX] = useState(0)
   const [offsetY, setOffsetY] = useState(-0.08)
+  const [attire, setAttire] = useState<IdAttireId>('none')
+  const [attireOffsetY, setAttireOffsetY] = useState(0)
+  const [attireScale, setAttireScale] = useState(100)
   const [showGuide, setShowGuide] = useState(true)
   const [busy, setBusy] = useState(false)
 
@@ -90,6 +94,13 @@ export function IdPhotoDialog({ onClose }: { onClose: () => void }) {
     const ctx = out.getContext('2d')!
     ctx.clearRect(0, 0, out.width, out.height)
     ctx.drawImage(cropped, 0, 0)
+    if (attire !== 'none') {
+      drawIdAttire(ctx, out.width, out.height, {
+        attire,
+        offsetY: attireOffsetY,
+        scale: attireScale,
+      })
+    }
 
     if (showGuide) {
       ctx.save()
@@ -117,7 +128,7 @@ export function IdPhotoDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     drawPreview()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetId, bgHex, sensitivity, feather, despill, zoom, offsetX, offsetY, showGuide])
+  }, [presetId, bgHex, sensitivity, feather, despill, zoom, offsetX, offsetY, attire, attireOffsetY, attireScale, showGuide])
 
   const buildFullResIdCanvas = async (): Promise<HTMLCanvasElement> => {
     const current = useEditor.getState().image!
@@ -142,7 +153,15 @@ export function IdPhotoDialog({ onClose }: { onClose: () => void }) {
       despill,
       bgColor: bgHex,
     })
-    return renderIdPhotoCrop(matted, preset, zoom, offsetX, offsetY)
+    const out = renderIdPhotoCrop(matted, preset, zoom, offsetX, offsetY)
+    if (attire !== 'none') {
+      drawIdAttire(out.getContext('2d')!, out.width, out.height, {
+        attire,
+        offsetY: attireOffsetY,
+        scale: attireScale,
+      })
+    }
+    return out
   }
 
   const exportSingle = async () => {
@@ -206,7 +225,7 @@ export function IdPhotoDialog({ onClose }: { onClose: () => void }) {
         aria-label="Studio Ảnh Thẻ & Tách Nền 1 Chạm"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="dialog__head">🪪 Studio Ảnh Thẻ & Tách Nền 1 Chạm (300 DPI)</div>
+        <div className="dialog__head">Studio Ảnh Thẻ, Tách Nền & Thay Trang Phục 1 Chạm (300 DPI)</div>
         <div className="dialog__body studio-modal__grid">
           <div className="studio-modal__preview">
             <canvas ref={previewCanvasRef} className="id-canvas" />
@@ -291,6 +310,48 @@ export function IdPhotoDialog({ onClose }: { onClose: () => void }) {
                 />
               </div>
             )}
+
+            <div className="ai-row">
+              <label className="field__label">3. Thay trang phục ảnh thẻ 1 chạm</label>
+              <div className="family-list" style={{ marginBottom: 4 }}>
+                {ID_ATTIRES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={attire === item.id ? 'selected' : ''}
+                    onClick={() => setAttire(item.id)}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+              {attire !== 'none' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <label className="field__label" style={{ margin: 0 }}>
+                    Cao/thấp cổ áo: <b>{attireOffsetY}%</b>
+                    <input
+                      type="range"
+                      min={-25}
+                      max={25}
+                      style={{ width: '100%' }}
+                      value={attireOffsetY}
+                      onChange={(e) => setAttireOffsetY(Number(e.target.value))}
+                    />
+                  </label>
+                  <label className="field__label" style={{ margin: 0 }}>
+                    Cỡ vai áo: <b>{attireScale}%</b>
+                    <input
+                      type="range"
+                      min={70}
+                      max={135}
+                      style={{ width: '100%' }}
+                      value={attireScale}
+                      onChange={(e) => setAttireScale(Number(e.target.value))}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
 
             <div className="ai-row">
               <label className="field__label">

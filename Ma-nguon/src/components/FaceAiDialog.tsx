@@ -26,8 +26,8 @@ const AI_BEAUTY_PRESETS: {
   {
     id: 'bridal_glam',
     name: 'Cô Dâu / Studio',
-    desc: 'Gương mặt sáng trong, mắt long lanh, môi hồng & má ửng đào',
-    patch: { faceRelight: 40, darkCircles: 62, eyeBrighten: 52, teethWhiten: 58, lipTint: 34, lipColor: 'rose', cheekBlush: 28 },
+    desc: 'Gương mặt sáng trong, mắt long lanh, môi bóng hồng & má ửng đào',
+    patch: { faceRelight: 40, darkCircles: 62, eyeBrighten: 52, teethWhiten: 58, lipTint: 34, lipColor: 'rose', lipGloss: 32, eyebrowFill: 26, eyeshadow: 24, cheekBlush: 28, hairGloss: 30 },
   },
   {
     id: 'id_fresh',
@@ -39,7 +39,7 @@ const AI_BEAUTY_PRESETS: {
     id: 'reset',
     name: 'Đặt lại 0',
     desc: 'Đưa toàn bộ thanh AI về mặc định',
-    patch: { faceRelight: 0, darkCircles: 0, eyeBrighten: 0, glassesGlare: 0, teethWhiten: 0, lipTint: 0, cheekBlush: 0, slimJaw: 0, eyeEnlarge: 0 },
+    patch: { faceRelight: 0, darkCircles: 0, eyeBrighten: 0, glassesGlare: 0, teethWhiten: 0, lipTint: 0, lipGloss: 0, eyebrowFill: 0, eyeshadow: 0, cheekBlush: 0, hairGloss: 0, hairTint: 'none', slimJaw: 0, eyeEnlarge: 0 },
   },
 ]
 
@@ -347,6 +347,45 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
                 value={opts.cheekBlush}
                 onChange={(e) => setOpts((o) => ({ ...o, cheekBlush: Number(e.target.value) }))}
               />
+
+              <label className="field__label">
+                Makeup Pro — Đậm mày: <b>{opts.eyebrowFill}%</b> · Phấn mắt: <b>{opts.eyeshadow}%</b> · Bóng môi: <b>{opts.lipGloss}%</b>
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.eyebrowFill} onChange={(e) => setOpts((o) => ({ ...o, eyebrowFill: Number(e.target.value) }))} />
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.eyeshadow} onChange={(e) => setOpts((o) => ({ ...o, eyeshadow: Number(e.target.value) }))} />
+                <input type="range" min={0} max={100} disabled={faces.length === 0} value={opts.lipGloss} onChange={(e) => setOpts((o) => ({ ...o, lipGloss: Number(e.target.value) }))} />
+              </div>
+
+              <label className="field__label">
+                Bóng mượt tóc: <b>{opts.hairGloss}%</b> & Nhuộm tóc nhẹ
+              </label>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  style={{ flex: 1 }}
+                  disabled={faces.length === 0}
+                  value={opts.hairGloss}
+                  onChange={(e) => setOpts((o) => ({ ...o, hairGloss: Number(e.target.value) }))}
+                />
+                <select
+                  className="input"
+                  style={{ width: 108, fontSize: 11, padding: '3px 6px' }}
+                  disabled={faces.length === 0}
+                  value={opts.hairTint}
+                  onChange={(e) =>
+                    setOpts((o) => ({ ...o, hairTint: e.target.value as FaceBeautyOptions['hairTint'] }))
+                  }
+                >
+                  <option value="none">Giữ màu gốc</option>
+                  <option value="espresso">Nâu đen</option>
+                  <option value="chestnut">Nâu hạt dẻ</option>
+                  <option value="ash_brown">Nâu khói</option>
+                  <option value="burgundy">Đỏ rượu vang</option>
+                </select>
+              </div>
             </div>
 
             <div className="ai-footer">

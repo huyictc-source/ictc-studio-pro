@@ -45,10 +45,12 @@ const PORTRAIT_PRESETS = [
 export function PortraitPanel({
   onOpenFaceAi,
   onOpenRetouch,
+  onOpenBodyShape,
   onExport,
 }: {
   onOpenFaceAi: () => void
   onOpenRetouch: () => void
+  onOpenBodyShape: () => void
   onExport: () => void
 }) {
   const image = useEditor((s) => s.image)
@@ -125,13 +127,16 @@ export function PortraitPanel({
         </section>
 
         <section className="group">
-          <h2 className="group__title">Cọ xử lý cục bộ</h2>
-          <div className="lumato-tool-box">
-            <p className="panel__note" style={{ marginTop: 0 }}>
-              Chấm xóa mụn, nốt ruồi, vết thâm giữ kết cấu da hoặc quét là phẳng nếp nhăn áo vest/váy cưới & dọn phông nền.
+          <h2 className="group__title">Cọ xử lý cục bộ & Chỉnh vóc dáng</h2>
+          <div className="lumato-tool-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <p className="panel__note" style={{ margin: 0 }}>
+              Xóa mụn, là phẳng áo vest/váy cưới, xóa tóc con bay, kéo dài chân & bóp eo Liquify mượt mà.
             </p>
             <button type="button" className="btn" style={{ width: '100%' }} onClick={onOpenRetouch}>
-              Mở Cọ Xóa Mụn & Là Phẳng Quần Áo
+              Mở Cọ Xóa Mụn, Là Áo & Xóa Tóc Con
+            </button>
+            <button type="button" className="btn" style={{ width: '100%' }} onClick={onOpenBodyShape}>
+              Mở Studio Vóc Dáng & Kéo Dài Chân
             </button>
           </div>
         </section>

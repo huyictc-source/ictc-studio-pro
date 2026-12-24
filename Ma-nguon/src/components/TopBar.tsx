@@ -83,8 +83,8 @@ export function TopBar({
         <span className="topbar__name">
           ICTC <small>STUDIO PRO</small>
         </span>
-        <span className="version-badge" title="ICTC Studio Pro v3.0.0">
-          v3.0.0
+        <span className="version-badge" title="ICTC Studio Pro v3.2.0">
+          v3.2.0
         </span>
         <button
           type="button"

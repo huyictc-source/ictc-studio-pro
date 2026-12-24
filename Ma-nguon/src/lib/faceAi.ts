@@ -8,7 +8,12 @@ export interface FaceBeautyOptions {
   teethWhiten: number // 0..100 (De-yellow & brighten teeth)
   lipTint: number // 0..100 (Natural rosy lip enhancement)
   lipColor: 'rose' | 'coral' | 'berry'
+  lipGloss: number // 0..100 (3D specular lip gloss)
+  eyebrowFill: number // 0..100 (Darken & define eyebrows)
+  eyeshadow: number // 0..100 (Soft studio eyeshadow & lash line)
   cheekBlush: number // 0..100 (Soft studio cheekbone blush)
+  hairGloss: number // 0..100 (Silky hair sheen & contrast)
+  hairTint: 'none' | 'espresso' | 'chestnut' | 'ash_brown' | 'burgundy'
   slimJaw: number // 0..100 (Subtle natural jawline contour)
   eyeEnlarge: number // 0..100 (Subtle natural eye enlargement)
   showMesh: boolean
@@ -22,7 +27,12 @@ export const DEFAULT_FACE_BEAUTY: FaceBeautyOptions = {
   teethWhiten: 0,
   lipTint: 0,
   lipColor: 'rose',
+  lipGloss: 0,
+  eyebrowFill: 0,
+  eyeshadow: 0,
   cheekBlush: 0,
+  hairGloss: 0,
+  hairTint: 'none',
   slimJaw: 0,
   eyeEnlarge: 0,
   showMesh: false,
@@ -41,6 +51,17 @@ const OUTER_LIPS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 4
 const INNER_MOUTH = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95]
 const LEFT_CHEEK_IDX = [116, 117, 118, 101, 50, 205, 187, 123]
 const RIGHT_CHEEK_IDX = [345, 346, 347, 330, 280, 425, 411, 352]
+const LEFT_EYEBROW = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46]
+const RIGHT_EYEBROW = [300, 293, 334, 296, 336, 285, 295, 282, 283, 276]
+const LEFT_UPPER_LID = [33, 246, 161, 160, 159, 158, 157, 173, 133, 55, 65, 52, 53, 46]
+const RIGHT_UPPER_LID = [263, 466, 388, 387, 386, 385, 384, 398, 362, 285, 295, 282, 283, 276]
+
+const HAIR_TINT_RGB: Record<Exclude<FaceBeautyOptions['hairTint'], 'none'>, [number, number, number]> = {
+  espresso: [52, 34, 26],
+  chestnut: [112, 62, 38],
+  ash_brown: [98, 92, 82],
+  burgundy: [118, 34, 52],
+}
 
 const LIP_RGB: Record<FaceBeautyOptions['lipColor'], [number, number, number]> = {
   rose: [204, 78, 96],
@@ -356,6 +377,92 @@ export function renderFaceBeauty(
     }
   }
 
+  // 5a. Makeup Pro: Eyebrow Fill & Definition
+  if (options.eyebrowFill > 0) {
+    const mask = buildPolygonMask(w, h, faces, [LEFT_EYEBROW, RIGHT_EYEBROW], Math.max(2, faceSpan * 0.018))
+    const amt = (options.eyebrowFill / 100) * 0.42
+    for (let p = 0; p < mask.length; p++) {
+      const m = mask[p] / 255
+      if (m < 0.02) continue
+      const i = p * 4
+      const wgt = m * amt
+      // Deepen natural dark brow hairs softly without painting harsh blocks
+      d[i] = Math.max(0, Math.round(d[i] * (1 - wgt * 0.72) + 28 * wgt * 0.28))
+      d[i + 1] = Math.max(0, Math.round(d[i + 1] * (1 - wgt * 0.75) + 22 * wgt * 0.25))
+      d[i + 2] = Math.max(0, Math.round(d[i + 2] * (1 - wgt * 0.78) + 20 * wgt * 0.22))
+    }
+  }
+
+  // 5a2. Makeup Pro: Soft Studio Eyeshadow (upper eyelid excluding eye opening)
+  if (options.eyeshadow > 0) {
+    const mask = buildPolygonMask(
+      w,
+      h,
+      faces,
+      [LEFT_UPPER_LID, RIGHT_UPPER_LID],
+      Math.max(4, faceSpan * 0.036),
+      [LEFT_EYE, RIGHT_EYE, LEFT_EYEBROW, RIGHT_EYEBROW],
+    )
+    const amt = (options.eyeshadow / 100) * 0.36
+    for (let p = 0; p < mask.length; p++) {
+      const m = mask[p] / 255
+      if (m < 0.02) continue
+      const i = p * 4
+      const wgt = m * amt
+      // Soft rose-taupe eyeshadow
+      d[i] = Math.round(d[i] * (1 - wgt) + 156 * wgt)
+      d[i + 1] = Math.round(d[i + 1] * (1 - wgt) + 104 * wgt)
+      d[i + 2] = Math.round(d[i + 2] * (1 - wgt) + 102 * wgt)
+    }
+  }
+
+  // 5a3. Hair Gloss & Subtle Hair Tint (targets dark hair crown/sides around face oval)
+  if (options.hairGloss > 0 || options.hairTint !== 'none') {
+    const glossAmt = options.hairGloss / 100
+    const tintRgb = options.hairTint !== 'none' ? HAIR_TINT_RGB[options.hairTint] : null
+    for (const face of faces) {
+      const cx = face[1].x * w
+      const topY = face[10].y * h
+      const span = Math.hypot((face[234].x - face[454].x) * w, (face[234].y - face[454].y) * h)
+      const hairCx = cx
+      const hairCy = topY - span * 0.06
+      const rx = span * 0.92
+      const ry = span * 0.85
+      const xMin = Math.max(0, Math.floor(hairCx - rx))
+      const xMax = Math.min(w - 1, Math.ceil(hairCx + rx))
+      const yMin = Math.max(0, Math.floor(hairCy - ry))
+      const yMax = Math.min(h - 1, Math.ceil(hairCy + ry * 1.15))
+
+      for (let y = yMin; y <= yMax; y++) {
+        for (let x = xMin; x <= xMax; x++) {
+          const dx = (x - hairCx) / rx
+          const dy = (y - hairCy) / ry
+          const dist2 = dx * dx + dy * dy
+          if (dist2 >= 1) continue
+          const i = (y * w + x) * 4
+          const r = d[i], g = d[i + 1], b = d[i + 2]
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b
+          // Select hair-like darker pixels (exclude bright skin & bright studio walls)
+          if (luma > 135) continue
+          const hairConf = Math.min(1, (135 - luma) / 70) * (1 - dist2)
+          if (glossAmt > 0) {
+            // Enhance silky mid-dark sheen band on hair crown
+            const sheen = Math.exp(-Math.pow((luma - 68) / 28, 2)) * glossAmt * hairConf * 38
+            d[i] = Math.min(255, Math.round(r + sheen))
+            d[i + 1] = Math.min(255, Math.round(g + sheen))
+            d[i + 2] = Math.min(255, Math.round(b + sheen * 1.05))
+          }
+          if (tintRgb) {
+            const tw = hairConf * 0.42
+            d[i] = Math.round(d[i] * (1 - tw) + tintRgb[0] * tw)
+            d[i + 1] = Math.round(d[i + 1] * (1 - tw) + tintRgb[1] * tw)
+            d[i + 2] = Math.round(d[i + 2] * (1 - tw) + tintRgb[2] * tw)
+          }
+        }
+      }
+    }
+  }
+
   ctx.putImageData(img, 0, 0)
 
   // 5b. Subtle Face Contour Warp (Slim Jaw & Eye Enlarge via smooth inverse mapping)
@@ -459,6 +566,30 @@ export function renderFaceBeauty(
         ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2)
         ctx.fill()
       }
+    }
+    ctx.restore()
+  }
+
+  // 6b. 3D Lip Gloss Specular Highlight (soft luminous gleam on lower lip)
+  if (options.lipGloss > 0) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'screen'
+    const gAlpha = (options.lipGloss / 100) * 0.52
+    for (const face of faces) {
+      const span = Math.hypot((face[234].x - face[454].x) * w, (face[234].y - face[454].y) * h)
+      const pt = face[17] // center of lower lip
+      if (!pt) continue
+      const gx = pt.x * w
+      const gy = pt.y * h - span * 0.02
+      const rx = Math.max(6, span * 0.095)
+      const ry = Math.max(3, span * 0.032)
+      const grad = ctx.createRadialGradient(gx, gy, 1, gx, gy, rx)
+      grad.addColorStop(0, `rgba(255, 240, 244, ${gAlpha})`)
+      grad.addColorStop(1, 'rgba(255, 240, 244, 0)')
+      ctx.fillStyle = grad
+      ctx.beginPath()
+      ctx.ellipse(gx, gy, rx, ry, 0, 0, Math.PI * 2)
+      ctx.fill()
     }
     ctx.restore()
   }

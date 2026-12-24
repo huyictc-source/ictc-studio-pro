@@ -22,8 +22,8 @@ const QUICK_WORKFLOWS = [
   },
   {
     icon: <IconSparkles size={18} />,
-    title: '240 Bộ Màu Pro, Phong Cảnh & 32 FX',
-    desc: 'Màu chuyên nghiệp, Phong cảnh hùng vĩ, Phim 35mm, HaldCLUT .png & Đèn 3D.',
+    title: '304 Bộ Màu Phim, Lấy Liền & 32 FX',
+    desc: 'Phim Lấy Liền, Nhật Showa, Phim 35mm, Lễ Hội, Phong Cảnh & HaldCLUT .png.',
   },
 ]
 
@@ -61,7 +61,7 @@ export function Dropzone() {
       }}
     >
       <div className="dropzone__inner ictc-welcome">
-        <span className="ictc-welcome__pill">ICTC STUDIO PRO v3.6.0 · TĂNG NÉT CHUYÊN SÂU HD · AI QUÉT ĐIỂM ẢNH · 240 BỘ MÀU PRO</span>
+        <span className="ictc-welcome__pill">ICTC STUDIO PRO v3.7.0 · 304 BỘ MÀU PHIM & LẤY LIỀN · LỌT SÁNG 35MM · TĂNG NÉT HD · AI 468 ĐIỂM</span>
         <div className="dropzone__icon">
           <IconImage />
         </div>

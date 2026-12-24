@@ -8,6 +8,7 @@ import {
 } from './calibration'
 import { LOOKS_PRO } from './looksPro'
 import { LOOKS_LANDSCAPE_PRO } from './looksLandscapePro'
+import { LOOKS_FILM_ART } from './looksFilmArt'
 
 export type Look = {
   id: string
@@ -1758,6 +1759,7 @@ export const LOOKS: Look[] = [
   ),
   ...LOOKS_PRO,
   ...LOOKS_LANDSCAPE_PRO,
+  ...LOOKS_FILM_ART,
 ]
 
 export function blendLook(look: Look, amount: number): { adjustments: Adjustments; grade: Grade } {

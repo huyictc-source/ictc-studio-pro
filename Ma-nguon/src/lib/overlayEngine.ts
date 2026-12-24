@@ -13,6 +13,7 @@
 
 export type OverlayType =
   | 'sun_rays'
+  | 'light_leak'
   | 'lens_flare'
   | 'floating_bokeh'
   | 'sakura_petals'
@@ -32,6 +33,7 @@ export interface OverlayOptions {
 
 export const OVERLAY_ITEMS: { id: OverlayType; name: string; desc: string }[] = [
   { id: 'sun_rays', name: 'Tia Nắng Xiên', desc: 'Ánh nắng xuyên mây/tán lá (kéo thả tâm nắng)' },
+  { id: 'light_leak', name: 'Lọt Sáng Phim 35mm', desc: 'Vệt lọt sáng cam đỏ hoài cổ (kéo thả cạnh sáng)' },
   { id: 'lens_flare', name: 'Lóa Ống Kính', desc: 'Vệt flare điện ảnh & cầu vồng quang học' },
   { id: 'floating_bokeh', name: 'Hạt Nắng Bokeh', desc: 'Đốm sáng bokeh tròn lung linh đa tầng' },
   { id: 'sakura_petals', name: 'Cánh Hoa Anh Đào', desc: 'Cánh hoa hồng phấn bay nhẹ lãng mạn' },
@@ -124,6 +126,26 @@ export function renderOverlay(
       ctx.closePath()
       ctx.fill()
     }
+  } else if (opts.type === 'light_leak') {
+    ctx.globalCompositeOperation = 'screen'
+    // Analog 35mm film edge light leak: fiery amber-crimson soft bloom from origin edge
+    const leakR = diag * 0.62 * sc
+    const g1 = ctx.createRadialGradient(ox, oy, 0, ox, oy, leakR)
+    g1.addColorStop(0, `rgba(255, 224, 150, ${0.88 * alpha})`)
+    g1.addColorStop(0.28, `rgba(255, 118, 52, ${0.65 * alpha})`)
+    g1.addColorStop(0.62, `rgba(218, 48, 68, ${0.32 * alpha})`)
+    g1.addColorStop(1, 'rgba(180, 20, 40, 0)')
+    ctx.fillStyle = g1
+    ctx.fillRect(0, 0, w, h)
+
+    // Secondary soft vertical film burn band
+    const bandW = w * 0.24 * sc
+    const g2 = ctx.createLinearGradient(ox - bandW, 0, ox + bandW, 0)
+    g2.addColorStop(0, 'rgba(255, 100, 40, 0)')
+    g2.addColorStop(0.5, `rgba(255, 148, 68, ${0.36 * alpha})`)
+    g2.addColorStop(1, 'rgba(255, 100, 40, 0)')
+    ctx.fillStyle = g2
+    ctx.fillRect(ox - bandW, 0, bandW * 2, h)
   } else if (opts.type === 'lens_flare') {
     ctx.globalCompositeOperation = 'screen'
     const cx = w * 0.5

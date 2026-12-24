@@ -104,7 +104,11 @@ export function OverlayDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const supportsDrag = opts.type === 'sun_rays' || opts.type === 'lens_flare' || opts.type === 'fireworks'
+  const supportsDrag =
+    opts.type === 'sun_rays' ||
+    opts.type === 'light_leak' ||
+    opts.type === 'lens_flare' ||
+    opts.type === 'fireworks'
 
   return (
     <div className="backdrop" onClick={() => !applying && onClose()}>

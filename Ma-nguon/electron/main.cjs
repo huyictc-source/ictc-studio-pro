@@ -25,7 +25,7 @@ let activeAiProc = null
 let hotWatcher = null
 let hotFolderPath = null
 const hotSeen = new Set()
-const APP_VERSION = '3.7.0'
+const APP_VERSION = '3.8.0'
 const HOT_EXT = /\.(jpe?g|png|webp|heic|heif|cr2|cr3|nef|arw|dng|raf|orf|rw2|pef|srw)$/i
 
 function stopHotWatcher() {
@@ -337,7 +337,7 @@ if (!locked) {
       minWidth: 1000,
       minHeight: 680,
       show: false,
-      title: 'ICTC Studio Pro v3.7.0',
+      title: 'ICTC Studio Pro v3.8.0',
       backgroundColor: '#0b0d12',
       icon: path.join(__dirname, '../icon.ico'),
       webPreferences: {

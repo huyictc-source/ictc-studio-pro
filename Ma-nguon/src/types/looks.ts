@@ -9,6 +9,7 @@ import {
 import { LOOKS_PRO } from './looksPro'
 import { LOOKS_LANDSCAPE_PRO } from './looksLandscapePro'
 import { LOOKS_FILM_ART } from './looksFilmArt'
+import { LOOKS_USER_PACK } from './looksUserPack'
 
 export type Look = {
   id: string
@@ -111,6 +112,7 @@ export const LOOKS: Look[] = [
   // 1. CƠ BẢN (3)
   // =========================================================================
   look('neutral', 'Nguyên bản', 'Cơ bản', 'Không áp dụng bộ màu.', '#a0a29d', {}),
+  ...LOOKS_USER_PACK,
   look(
     'clean',
     'Sự kiện trong trẻo',

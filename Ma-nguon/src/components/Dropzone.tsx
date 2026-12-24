@@ -22,8 +22,8 @@ const QUICK_WORKFLOWS = [
   },
   {
     icon: <IconSparkles size={18} />,
-    title: '403 Bộ Màu Pro, ICT Film & 32 FX',
-    desc: '56 bộ ICT Film 02–04 (3-Way Grading), 43 bộ XMP tuyển chọn, Phim 35mm & HaldCLUT .png.',
+    title: '447 Bộ Màu Pro, ICT Film 02–05 & 32 FX',
+    desc: '100 bộ ICT Film (Fujifilm, ACROS, Đà Lạt, Tết, Biển, Rừng), 43 bộ XMP tuyển chọn & HaldCLUT.',
   },
 ]
 
@@ -61,7 +61,7 @@ export function Dropzone() {
       }}
     >
       <div className="dropzone__inner ictc-welcome">
-        <span className="ictc-welcome__pill">ICTC STUDIO PRO v3.9.0 · 403 BỘ MÀU PRO & ICT FILM · TĂNG NÉT HD · AI 468 ĐIỂM</span>
+        <span className="ictc-welcome__pill">ICTC STUDIO PRO v3.10.0 · 447 BỘ MÀU PRO & ICT FILM 02–05 · TĂNG NÉT HD · AI 468 ĐIỂM</span>
         <div className="dropzone__icon">
           <IconImage />
         </div>

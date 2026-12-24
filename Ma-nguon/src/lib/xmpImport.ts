@@ -64,7 +64,8 @@ export function parseXmpPreset(text: string): { adjustments: Adjustments; grade:
   mapAdj('IncrementalTint', 'tint', -100, 100)
   mapAdj('Vibrance', 'vibrance', -100, 100)
   mapAdj('Saturation', 'saturation', -100, 100)
-  if (/crs:ConvertToGrayscale="True"/i.test(text)) {
+  const isGray = /crs:ConvertToGrayscale="True"/i.test(text)
+  if (isGray) {
     adj.saturation = -100
     count++
   }
@@ -94,7 +95,7 @@ export function parseXmpPreset(text: string): { adjustments: Adjustments; grade:
   for (const [xmpColor, key] of hslMap) {
     const h = readAttr(text, `HueAdjustment${xmpColor}`)
     const s = readAttr(text, `SaturationAdjustment${xmpColor}`)
-    const l = readAttr(text, `LuminanceAdjustment${xmpColor}`)
+    const l = readAttr(text, `LuminanceAdjustment${xmpColor}`) ?? (isGray ? readAttr(text, `GrayMixer${xmpColor}`) : null)
     if (h !== null) {
       mixer[key].hue = clamp(h, -100, 100)
       count++

@@ -25,6 +25,7 @@ export function BackgroundPanel({
   onOpenBokeh,
   onOpenRelight,
   onOpenOverlay,
+  onOpenSharpQuality,
   onOpenTemplates,
   onOpenAiUpscale,
   onExport,
@@ -34,6 +35,7 @@ export function BackgroundPanel({
   onOpenBokeh: () => void
   onOpenRelight: () => void
   onOpenOverlay: () => void
+  onOpenSharpQuality: () => void
   onOpenTemplates: () => void
   onOpenAiUpscale: () => void
   onExport: () => void
@@ -143,6 +145,18 @@ export function BackgroundPanel({
                 <small>{fx.category}</small>
               </button>
             ))}
+          </div>
+        </section>
+
+        <section className="group">
+          <h2 className="group__title">Tăng Độ Nét Chuyên Sâu & Chất Lượng HD</h2>
+          <div className="lumato-tool-box">
+            <p className="panel__note" style={{ marginTop: 0 }}>
+              Khử mờ đa tầng chống viền trắng, làm sạch vỡ hạt JPEG, tự bảo vệ da mịn & nâng chất lượng HD 2× tức thì.
+            </p>
+            <button type="button" className="btn btn--primary" style={{ width: '100%' }} onClick={onOpenSharpQuality}>
+              <IconSparkles size={15} /> Mở Tăng Độ Nét Chuyên Sâu & HD
+            </button>
           </div>
         </section>
 

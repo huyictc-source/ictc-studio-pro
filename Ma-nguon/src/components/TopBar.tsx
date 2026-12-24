@@ -36,6 +36,7 @@ interface TopBarProps {
   hasUpdate: boolean
   onOpenUpdate: () => void
   onOpenAiScan: () => void
+  onOpenSharpQuality: () => void
 }
 
 export function TopBar({
@@ -55,6 +56,7 @@ export function TopBar({
   hasUpdate,
   onOpenUpdate,
   onOpenAiScan,
+  onOpenSharpQuality,
 }: TopBarProps) {
   const image = useEditor((s) => s.image)
   const loading = useEditor((s) => s.status === 'loading')
@@ -86,8 +88,8 @@ export function TopBar({
         <span className="topbar__name">
           ICTC <small>STUDIO PRO</small>
         </span>
-        <span className="version-badge" title="ICTC Studio Pro v3.5.0">
-          v3.5.0
+        <span className="version-badge" title="ICTC Studio Pro v3.6.0">
+          v3.6.0
         </span>
         <button
           type="button"
@@ -141,6 +143,16 @@ export function TopBar({
           >
             <IconSparkles size={14} />
             <span>AI Làm đẹp</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn--active"
+            onClick={onOpenSharpQuality}
+            title="Tăng độ nét chuyên sâu, khử mờ chống viền sáng, làm sạch JPEG & nâng chất lượng HD 2× (Phím tắt Q)"
+          >
+            <IconSparkles size={14} />
+            <span>Tăng nét HD</span>
           </button>
 
           <div className="topbar__group">

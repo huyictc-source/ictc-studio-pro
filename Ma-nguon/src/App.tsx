@@ -21,6 +21,7 @@ import { TemplatesDialog } from './components/TemplatesDialog'
 import { LicenseDialog } from './components/LicenseDialog'
 import { UpdateDialog } from './components/UpdateDialog'
 import { AiScanOverlay } from './components/AiScanOverlay'
+import { SharpQualityDialog } from './components/SharpQualityDialog'
 import { TopBar } from './components/TopBar'
 import type { LicenseStatus, UpdateCheckResult } from './types/desktop'
 import {
@@ -69,6 +70,7 @@ export default function App() {
   const [tplOpen, setTplOpen] = useState(false)
   const [faceAiOpen, setFaceAiOpen] = useState(false)
   const [aiScanOpen, setAiScanOpen] = useState(false)
+  const [sharpOpen, setSharpOpen] = useState(false)
   const [retouchOpen, setRetouchOpen] = useState(false)
   const [licenseOpen, setLicenseOpen] = useState(false)
   const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null)
@@ -135,6 +137,8 @@ export default function App() {
         setRelightOpen(true)
       } else if (event.key.toLowerCase() === 'a' && !mod && image) {
         setAiScanOpen(true)
+      } else if (event.key.toLowerCase() === 'q' && !mod && image) {
+        setSharpOpen(true)
       } else if (event.key === 'Escape') {
         setTab('adjust')
       }
@@ -211,6 +215,7 @@ export default function App() {
         hasUpdate={Boolean(updateResult?.ok && updateResult.hasUpdate)}
         onOpenUpdate={() => setUpdateOpen(true)}
         onOpenAiScan={() => setAiScanOpen(true)}
+        onOpenSharpQuality={() => setSharpOpen(true)}
       />
 
       <div className={`workspace${showLooks ? '' : ' workspace--no-looks'}`}>
@@ -226,6 +231,7 @@ export default function App() {
             onOpenRelight={() => setRelightOpen(true)}
             onOpenBodyShape={() => setBodyOpen(true)}
             onOpenOverlay={() => setOverlayOpen(true)}
+            onOpenSharpQuality={() => setSharpOpen(true)}
             onOpenTemplates={() => setTplOpen(true)}
             onOpenRetouch={() => setRetouchOpen(true)}
           />
@@ -244,7 +250,7 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v3.5.0</span>
+              <span>ICTC Studio Pro v3.6.0</span>
               {image.isRaw && <span style={{ color: '#93c5fd', fontWeight: 600 }}>RAW</span>}
               <span>
                 {image.originalWidth} × {image.originalHeight} px
@@ -275,6 +281,7 @@ export default function App() {
               onOpenBokeh={() => setBokehOpen(true)}
               onOpenRelight={() => setRelightOpen(true)}
               onOpenOverlay={() => setOverlayOpen(true)}
+              onOpenSharpQuality={() => setSharpOpen(true)}
               onOpenTemplates={() => setTplOpen(true)}
               onOpenAiUpscale={() => setAiOpen(true)}
               onExport={openExport}
@@ -377,6 +384,12 @@ export default function App() {
       {tplOpen && <TemplatesDialog onClose={() => setTplOpen(false)} />}
       {faceAiOpen && <FaceAiDialog onClose={() => setFaceAiOpen(false)} />}
       {aiScanOpen && <AiScanOverlay onClose={() => setAiScanOpen(false)} />}
+      {sharpOpen && (
+        <SharpQualityDialog
+          onClose={() => setSharpOpen(false)}
+          onOpenVulkanAi={() => setAiOpen(true)}
+        />
+      )}
       {retouchOpen && <RetouchDialog onClose={() => setRetouchOpen(false)} />}
       {(licenseOpen || licenseStatus?.locked) && (
         <LicenseDialog

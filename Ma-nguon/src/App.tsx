@@ -239,7 +239,7 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v3.2.0</span>
+              <span>ICTC Studio Pro v3.3.0</span>
               {image.isRaw && <span style={{ color: '#93c5fd', fontWeight: 600 }}>RAW</span>}
               <span>
                 {image.originalWidth} × {image.originalHeight} px

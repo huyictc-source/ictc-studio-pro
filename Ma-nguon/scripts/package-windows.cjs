@@ -1,5 +1,6 @@
 const fs = require('node:fs')
 const path = require('node:path')
+const { execFileSync } = require('node:child_process')
 
 const root = path.resolve(__dirname, '..')
 const workspaceRoot = path.resolve(root, '..')
@@ -80,6 +81,43 @@ if (!fs.existsSync(aiGuide)) {
       '',
     ].join('\r\n'),
   )
+}
+
+// Embed ICTC ecosystem icon & version metadata directly into the Portable EXE
+const iconIco = path.join(root, 'icon.ico')
+const rceditCandidates = [
+  path.join(root, 'node_modules', 'electron-winstaller', 'vendor', 'rcedit.exe'),
+  path.join(process.env.LOCALAPPDATA || '', 'electron-builder', 'Cache', 'winCodeSign', '035828231', 'rcedit-x64.exe'),
+]
+const rceditExe = rceditCandidates.find((p) => p && fs.existsSync(p))
+if (rceditExe && fs.existsSync(iconIco)) {
+  try {
+    execFileSync(
+      rceditExe,
+      [
+        exe,
+        '--set-icon',
+        iconIco,
+        '--set-file-version',
+        pkg.version,
+        '--set-product-version',
+        pkg.version,
+        '--set-version-string',
+        'ProductName',
+        'ICTC Studio Pro',
+        '--set-version-string',
+        'FileDescription',
+        'ICTC Studio Pro — Phần mềm chỉnh màu & hậu kỳ ảnh chuyên nghiệp',
+        '--set-version-string',
+        'CompanyName',
+        'ICTC Ecosystem',
+      ],
+      { stdio: 'inherit' },
+    )
+    console.log(`Embedded ICTC icon.ico & v${pkg.version} metadata into ${exe}`)
+  } catch (err) {
+    console.warn('rcedit icon embed warning:', err instanceof Error ? err.message : err)
+  }
 }
 
 console.log(`Packaged ${pkg.name} v${pkg.version} -> ${exe}`)

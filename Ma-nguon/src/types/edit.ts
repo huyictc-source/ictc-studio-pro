@@ -3,6 +3,7 @@ import { defaultGeometry, type Geometry } from './geometry'
 import { defaultGrade, sameGrade, type Grade } from './grade'
 import { MAX_SECONDARIES } from './secondary'
 import { normaliseCurve } from '../lib/curve'
+import { cloneFaceRetouch, sameFaceRetouch, type FaceRetouchLayer } from '../lib/retouchLayer'
 
 /**
  * Everything the user has done to the photo. Colour and framing travel together
@@ -16,6 +17,8 @@ export interface Edit {
   /** Colour wheels and tone curves. See types/grade. */
   grade: Grade
   geometry: Geometry
+  /** Non-destructive AI face retouch layer (stored relative to original image). */
+  faceRetouch?: FaceRetouchLayer | null
 }
 
 export function sameGeometry(a: Geometry, b: Geometry): boolean {
@@ -42,6 +45,7 @@ export function sameEdit(a: Edit, b: Edit): boolean {
   return (
     sameGeometry(a.geometry, b.geometry) &&
     sameGrade(a.grade, b.grade) &&
+    sameFaceRetouch(a.faceRetouch, b.faceRetouch) &&
     changedAdjustments(a.adjustments, b.adjustments).length === 0
   )
 }
@@ -51,6 +55,7 @@ export function freshEdit(width: number, height: number): Edit {
     adjustments: { ...DEFAULT_ADJUSTMENTS },
     grade: defaultGrade(),
     geometry: defaultGeometry(width, height),
+    faceRetouch: null,
   }
 }
 
@@ -68,6 +73,7 @@ export function normaliseEdit(edit: Partial<Edit>, width: number, height: number
   return {
     adjustments: { ...base.adjustments, ...edit.adjustments },
     geometry: { ...base.geometry, ...edit.geometry },
+    faceRetouch: cloneFaceRetouch(edit.faceRetouch),
     grade: grade
       ? {
           mixer: grade.mixer ?? base.grade.mixer,

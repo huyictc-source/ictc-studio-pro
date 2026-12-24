@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Renderer, type ScopeSample } from '../engine/Renderer'
 import { activeSecondaryIndex, useEditor } from '../state/editorStore'
 import { straightenedBounds, turnedSize } from '../types/geometry'
+import { isActiveFaceRetouch, resolveRetouchedBitmap } from '../lib/retouchLayer'
 import { CropOverlay } from './CropOverlay'
 import { Scopes } from './Scopes'
 import { WindowOverlay } from './WindowOverlay'
@@ -195,11 +196,45 @@ export function CanvasView({
     }
   }, [])
 
+  const retouchedRef = useRef<{ bitmap: ImageBitmap; isOwned: boolean } | null>(null)
+  const [retouchRev, setRetouchRev] = useState(0)
+
+  // Non-destructive face retouch layer: recomputes only when `image` or `edit.faceRetouch` changes.
   useEffect(() => {
     const renderer = rendererRef.current
     if (!renderer || !image) return
-    renderer.setImage(image.bitmap)
-  }, [image])
+    let cancelled = false
+
+    const upload = (bmp: ImageBitmap, owned: boolean) => {
+      if (cancelled) {
+        if (owned) bmp.close()
+        return
+      }
+      if (retouchedRef.current?.isOwned) retouchedRef.current.bitmap.close()
+      retouchedRef.current = { bitmap: bmp, isOwned: owned }
+      renderer.setImage(showOriginal ? image.bitmap : bmp)
+      setRetouchRev((v) => v + 1)
+    }
+
+    if (!isActiveFaceRetouch(edit.faceRetouch) || showOriginal) {
+      upload(image.bitmap, false)
+    } else {
+      void resolveRetouchedBitmap(image.bitmap, edit.faceRetouch).then((res) => {
+        upload(res.bitmap, res.isOwned)
+      })
+    }
+
+    return () => {
+      cancelled = true
+    }
+  }, [image, edit.faceRetouch, showOriginal])
+
+  useEffect(() => {
+    return () => {
+      if (retouchedRef.current?.isOwned) retouchedRef.current.bitmap.close()
+      retouchedRef.current = null
+    }
+  }, [])
 
   // Draw on the next frame whenever anything visible changes. Collapsing bursts
   // of slider updates into one frame is what keeps dragging smooth.
@@ -259,6 +294,7 @@ export function CanvasView({
     matteIndex,
     bounds.width,
     bounds.height,
+    retouchRev,
   ])
 
   // The browser may drop the GL context under memory pressure; recover instead

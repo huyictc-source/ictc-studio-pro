@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEditor } from '../state/editorStore'
 import { renderToBlob } from '../lib/export'
-import { DEFAULT_RELIGHT, renderRelight3D, type RelightOptions } from '../lib/relightEngine'
+import { DEFAULT_RELIGHT, STUDIO_LIGHTING_PRESETS, renderRelight3D, type RelightOptions } from '../lib/relightEngine'
 
 const PREVIEW_EDGE = 760
 
 const RELIGHT_PRESETS: { id: string; name: string; desc: string; patch: Partial<RelightOptions> }[] = [
+  ...STUDIO_LIGHTING_PRESETS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    desc: 'Ánh sáng Studio v4.0 theo chiều sâu & hướng đèn',
+    patch: p.opts,
+  })),
   {
     id: 'rescue_backlit',
     name: 'Cứu ngược sáng 3D',
@@ -17,18 +23,6 @@ const RELIGHT_PRESETS: { id: string; name: string; desc: string; patch: Partial<
     name: 'Sương sớm 3D',
     desc: 'Phủ lớp sương mù thể tích ôm quanh chủ thể & rừng núi',
     patch: { nearBrightness: 16, farBrightness: -8, depthSplit: 46, nearWarmth: 4, farWarmth: -12, atmosphereMist: 58, mistWarmth: -24 },
-  },
-  {
-    id: 'golden_haze',
-    name: 'Nắng chiều thể tích',
-    desc: 'Ánh nắng chiều vàng mật lan tỏa chiều sâu hậu cảnh',
-    patch: { nearBrightness: 22, farBrightness: -12, depthSplit: 50, nearWarmth: 16, farWarmth: 24, atmosphereMist: 44, mistWarmth: 42 },
-  },
-  {
-    id: 'studio_pop',
-    name: 'Nổi khối tối nền',
-    desc: 'Tạo chiều sâu sân khấu: chủ thể sáng rực, nền trầm sâu',
-    patch: { nearBrightness: 30, farBrightness: -44, depthSplit: 45, nearWarmth: 6, farWarmth: -14, atmosphereMist: 0 },
   },
 ]
 

@@ -22,8 +22,8 @@ const QUICK_WORKFLOWS = [
   },
   {
     icon: <IconSparkles size={18} />,
-    title: '341 Bộ Màu Pro Chuẩn Studio & 32 FX',
-    desc: '37 bộ XMP tuyển chọn đã chuẩn hóa WebGL2, Phim Lấy Liền, Nhật Showa, Phim 35mm & Phong cảnh.',
+    title: '381 Bộ Màu Studio Master v4 & 32 FX',
+    desc: '40 bộ Studio Master v4, AI Gợi ý Top 5 màu, Adaptive không ghi đè, 37 XMP & HaldCLUT.',
   },
 ]
 
@@ -61,7 +61,7 @@ export function Dropzone() {
       }}
     >
       <div className="dropzone__inner ictc-welcome">
-        <span className="ictc-welcome__pill">ICTC STUDIO PRO v3.11.2 · 341 BỘ MÀU PRO CHUẨN STUDIO · DÙNG THỬ 7 NGÀY · PRO LICENSE</span>
+        <span className="ictc-welcome__pill">ICTC STUDIO PRO v4.0.0 · 381 BỘ MÀU STUDIO MASTER · AI AUTO MASTER · KHÔNG PHÁ HỦY</span>
         <div className="dropzone__icon">
           <IconImage />
         </div>

@@ -7,6 +7,16 @@
  * and volumetric 3D atmospheric mist that wraps naturally around subjects.
  */
 
+export type StudioLightPresetId =
+  | 'window'
+  | 'softbox'
+  | 'rembrandt'
+  | 'butterfly'
+  | 'rim'
+  | 'golden_hour'
+  | 'high_key'
+  | 'low_key'
+
 export interface RelightOptions {
   nearBrightness: number // -50..100
   farBrightness: number // -80..50
@@ -15,8 +25,25 @@ export interface RelightOptions {
   farWarmth: number // -50..50
   atmosphereMist: number // 0..100 (volumetric 3D fog/haze)
   mistWarmth: number // -50..50 (cool morning mist <-> golden sunset haze)
+  /** Directional studio key-light angle in degrees (0 = left, 90 = top, 180 = right). */
+  lightAngle?: number
+  /** Soften harsh contrast shadows on face/subject (0..100). */
+  softenHarsh?: number
+  /** Rim-light edge highlight strength (0..100). */
+  rimStrength?: number
   showDepthMap: boolean
 }
+
+export const STUDIO_LIGHTING_PRESETS: { id: StudioLightPresetId; name: string; opts: Partial<RelightOptions> }[] = [
+  { id: 'window', name: 'Ánh sáng cửa sổ', opts: { nearBrightness: 28, farBrightness: -14, depthSplit: 52, nearWarmth: 6, farWarmth: -6, lightAngle: 25, softenHarsh: 22, rimStrength: 0 } },
+  { id: 'softbox', name: 'Softbox Studio', opts: { nearBrightness: 32, farBrightness: -22, depthSplit: 48, nearWarmth: 2, farWarmth: -4, lightAngle: 65, softenHarsh: 35, rimStrength: 10 } },
+  { id: 'rembrandt', name: 'Rembrandt 45°', opts: { nearBrightness: 26, farBrightness: -36, depthSplit: 44, nearWarmth: 10, farWarmth: -10, lightAngle: 38, softenHarsh: 10, rimStrength: 18 } },
+  { id: 'butterfly', name: 'Butterfly Beauty', opts: { nearBrightness: 30, farBrightness: -18, depthSplit: 50, nearWarmth: 4, farWarmth: 0, lightAngle: 90, softenHarsh: 28, rimStrength: 12 } },
+  { id: 'rim', name: 'Rim Light Viền Tóc', opts: { nearBrightness: 14, farBrightness: -30, depthSplit: 46, nearWarmth: 6, farWarmth: -12, lightAngle: 155, softenHarsh: 8, rimStrength: 45 } },
+  { id: 'golden_hour', name: 'Golden Hour', opts: { nearBrightness: 22, farBrightness: -8, depthSplit: 55, nearWarmth: 24, farWarmth: 18, atmosphereMist: 18, mistWarmth: 36, lightAngle: 20, rimStrength: 24 } },
+  { id: 'high_key', name: 'High Key Sáng Trong', opts: { nearBrightness: 38, farBrightness: 22, depthSplit: 56, nearWarmth: 0, farWarmth: 0, softenHarsh: 40, rimStrength: 0 } },
+  { id: 'low_key', name: 'Low Key Tạp Chí', opts: { nearBrightness: 12, farBrightness: -54, depthSplit: 42, nearWarmth: 4, farWarmth: -12, softenHarsh: 6, rimStrength: 28 } },
+]
 
 export const DEFAULT_RELIGHT: RelightOptions = {
   nearBrightness: 26,

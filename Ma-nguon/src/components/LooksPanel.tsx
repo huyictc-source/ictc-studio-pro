@@ -1,10 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useEditor } from '../state/editorStore'
-import { LOOKS, blendLook, type Look } from '../types/looks'
-import { freshEdit } from '../types/edit'
+import { LOOKS, blendLook, type BlendLookOptions, type Look } from '../types/looks'
+import { cloneGrade } from '../types/grade'
 import { Renderer } from '../engine/Renderer'
 import { downloadBlob, exportDimensions } from '../lib/export'
 import { loadUserLooks, parseUserPack, saveUserLooks, serializeUserPack } from '../lib/userPresets'
+import { analyzeImageDeep, measureQuickRadiometric, type SceneCategory } from '../lib/deepImageAnalysis'
+import { workingSpace } from '../lib/colorSpace'
+
+const RECENT_KEY = 'sac-recent-looks-v1'
+const SCENE_TOP5_IDS: Record<SceneCategory, string[]> = {
+  portrait_studio: ['v4_29_vietnamese_portrait', 'v4_03_korean_luxury', 'v4_32_studio_beauty', 'v4_02_natural_premium', 'v4_15_cinematic_portrait'],
+  portrait_backlit: ['v4_21_golden_hour', 'v4_04_korean_wedding', 'v4_06_japanese_airy', 'v4_08_wedding_fine_art', 'v4_18_warm_film'],
+  portrait_group: ['v4_30_family_natural', 'v4_01_natural_dslr', 'v4_29_vietnamese_portrait', 'v4_23_outdoor_premium', 'v4_40_champagne_gold'],
+  wedding: ['v4_04_korean_wedding', 'v4_08_wedding_fine_art', 'v4_09_wedding_ivory', 'v4_10_wedding_luxury', 'v4_40_champagne_gold'],
+  landscape: ['v4_35_landscape_hdr_natural', 'v4_23_outdoor_premium', 'v4_25_tropical_travel', 'v4_24_forest_green', 'v4_26_ocean_blue'],
+  night: ['v4_27_night_luxury', 'v4_16_cinematic_teal_orange', 'v4_17_hollywood_cinema', 'v4_13_luxury_black', 'v4_28_urban_street'],
+  sunset_warm: ['v4_21_golden_hour', 'v4_22_sunset_romance', 'v4_18_warm_film', 'v4_15_cinematic_portrait', 'v4_40_champagne_gold'],
+  high_key: ['v4_14_luxury_white', 'v4_03_korean_luxury', 'v4_05_korean_pastel', 'v4_31_baby_soft', 'v4_33_commercial_clean'],
+  low_key: ['v4_13_luxury_black', 'v4_11_european_editorial', 'v4_39_chocolate_portrait', 'v4_36_bw_fine_art', 'v4_27_night_luxury'],
+  general: ['v4_01_natural_dslr', 'v4_02_natural_premium', 'v4_23_outdoor_premium', 'v4_20_analog_classic', 'v4_11_european_editorial'],
+}
+
+function loadRecent(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 12) : []
+  } catch {
+    return []
+  }
+}
 
 const FAVORITES_KEY = 'sac-favorite-looks-v1'
 const THUMB_EDGE = 180
@@ -33,77 +59,63 @@ async function canvasToBlob(canvas: HTMLCanvasElement | OffscreenCanvas): Promis
   return await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.72 })
 }
 
-/** Measures median luminance & WB cast so Adaptive AI Look balances any photo before grading. */
-function measureAdaptiveOffset(bitmap: ImageBitmap): { exposure: number; temperature: number; tint: number } {
-  const w = 160
-  const h = Math.max(1, Math.round((w * bitmap.height) / Math.max(1, bitmap.width)))
-  const c = document.createElement('canvas')
-  c.width = w
-  c.height = h
-  const ctx = c.getContext('2d')
-  if (!ctx) return { exposure: 0, temperature: 0, tint: 0 }
-  ctx.drawImage(bitmap, 0, 0, w, h)
-  const px = ctx.getImageData(0, 0, w, h).data
-  const lums: number[] = []
-  let sr = 0, sg = 0, sb = 0, n = 0
-  for (let i = 0; i < px.length; i += 4) {
-    if (px[i + 3] < 128) continue
-    const l = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255
-    lums.push(l)
-    if (l > 0.12 && l < 0.92) {
-      sr += px[i]
-      sg += px[i + 1]
-      sb += px[i + 2]
-      n++
-    }
-  }
-  if (!lums.length) return { exposure: 0, temperature: 0, tint: 0 }
-  lums.sort((a, b) => a - b)
-  const median = lums[Math.floor(lums.length * 0.5)]
-  const exposure = Math.max(-0.9, Math.min(0.9, Math.log2(0.46 / Math.max(0.08, median)) * 0.45))
-  if (!n) return { exposure, temperature: 0, tint: 0 }
-  const mr = sr / n, mg = sg / n, mb = sb / n, avg = Math.max(20, (mr + mg + mb) / 3)
-  const temperature = Math.round(Math.max(-22, Math.min(22, ((mb - mr) / avg) * 38)))
-  const tint = Math.round(Math.max(-16, Math.min(16, ((mg - (mr + mb) / 2) / avg) * 34)))
-  return { exposure, temperature, tint }
-}
-
 export function LooksPanel() {
   const image = useEditor((s) => s.image)
   const commit = useEditor((s) => s.commit)
   const [family, setFamily] = useState('Tất cả')
   const [query, setQuery] = useState('')
   const [favorites, setFavorites] = useState<string[]>(loadFavorites)
+  const [recentIds, setRecentIds] = useState<string[]>(loadRecent)
+  const [top5Ids, setTop5Ids] = useState<string[]>([])
+  const [recommending, setRecommending] = useState(false)
   const [userLooks, setUserLooks] = useState<Look[]>(loadUserLooks)
   const [adaptive, setAdaptive] = useState(false)
+  const [colorOnly, setColorOnly] = useState(false)
+  const [lockWb, setLockWb] = useState(false)
   const [selected, setSelected] = useState('neutral')
   const [amount, setAmount] = useState(100)
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE)
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const thumbUrlsRef = useRef<string[]>([])
   const packInputRef = useRef<HTMLInputElement>(null)
+  /** Preserves the user's pre-preset edit so switching A -> B -> A or dragging to 0% restores exact base. */
+  const baseEditRef = useRef<{ adjustments: ReturnType<typeof useEditor.getState>['edit']['adjustments']; grade: ReturnType<typeof useEditor.getState>['edit']['grade'] } | null>(null)
 
   const allLooks = useMemo(() => [...LOOKS, ...userLooks], [userLooks])
 
   const families = useMemo(
-    () => ['Tất cả', 'Yêu thích', 'Của tôi', ...new Set(LOOKS.map((p) => p.family))],
-    [],
+    () => [
+      'Tất cả',
+      ...(top5Ids.length ? ['AI Gợi ý Top 5'] : []),
+      'Yêu thích',
+      ...(recentIds.length ? ['Gần đây'] : []),
+      'Của tôi',
+      ...new Set(LOOKS.map((p) => p.family)),
+    ],
+    [top5Ids.length, recentIds.length],
   )
 
   const visibleLooks = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return allLooks.filter((l) => {
-      if (family === 'Yêu thích' && !favorites.includes(l.id)) return false
-      if (family === 'Của tôi' && l.family !== 'Của tôi') return false
-      if (family !== 'Tất cả' && family !== 'Yêu thích' && family !== 'Của tôi' && l.family !== family) return false
-      if (!q) return true
-      return (
+    const baseList =
+      family === 'AI Gợi ý Top 5'
+        ? top5Ids.map((id) => allLooks.find((l) => l.id === id)).filter((x): x is Look => Boolean(x))
+        : family === 'Gần đây'
+          ? recentIds.map((id) => allLooks.find((l) => l.id === id)).filter((x): x is Look => Boolean(x))
+          : allLooks.filter((l) => {
+              if (family === 'Yêu thích' && !favorites.includes(l.id)) return false
+              if (family === 'Của tôi' && l.family !== 'Của tôi') return false
+              if (family !== 'Tất cả' && family !== 'Yêu thích' && family !== 'Của tôi' && l.family !== family) return false
+              return true
+            })
+    if (!q) return baseList
+    return baseList.filter(
+      (l) =>
         l.name.toLowerCase().includes(q) ||
         l.family.toLowerCase().includes(q) ||
-        l.description.toLowerCase().includes(q)
-      )
-    })
-  }, [allLooks, family, favorites, query])
+        l.description.toLowerCase().includes(q),
+    )
+  }, [allLooks, family, favorites, query, top5Ids, recentIds])
 
   const displayedLooks = useMemo(
     () => visibleLooks.slice(0, visibleLimit),
@@ -115,17 +127,36 @@ export function LooksPanel() {
   }, [family, query])
 
   const adaptiveOffset = useMemo(
-    () => (image ? measureAdaptiveOffset(image.bitmap) : { exposure: 0, temperature: 0, tint: 0 }),
+    () => (image ? measureQuickRadiometric(image.bitmap) : { exposure: 0, temperature: 0, tint: 0, wbConfidence: 0, medianLinearLum: 0.18, isHighKey: false, isLowKey: false }),
     [image],
   )
 
   useEffect(() => {
     setSelected('neutral')
     setAmount(100)
+    setTop5Ids([])
+    baseEditRef.current = null
     thumbUrlsRef.current.forEach(URL.revokeObjectURL)
     thumbUrlsRef.current = []
     setThumbs({})
   }, [image])
+
+  const runRecommendTop5 = async () => {
+    if (!image || recommending) return
+    setRecommending(true)
+    try {
+      const analysis = await analyzeImageDeep(image.bitmap)
+      const ids = SCENE_TOP5_IDS[analysis.sceneCategory] ?? SCENE_TOP5_IDS.general
+      setTop5Ids(ids)
+      setFamily('AI Gợi ý Top 5')
+      useEditor.getState().notify({
+        kind: 'info',
+        message: `AI đã chọn Top 5 bộ màu phù hợp nhất cho thể loại "${analysis.sceneLabel}".`,
+      })
+    } finally {
+      setRecommending(false)
+    }
+  }
 
   // Render thumbnails lazily for displayed looks using ONE reusable WebGL2 Renderer,
   // yielding every 4 frames so 400+ presets stay smooth at 60fps.
@@ -143,20 +174,26 @@ export function LooksPanel() {
 
     let renderer: Renderer | null = null
     try {
-      renderer = new Renderer(canvas, 'srgb')
+      renderer = new Renderer(canvas, workingSpace())
       renderer.setImage(image.bitmap)
     } catch {
       return
     }
 
-    const baseEdit = freshEdit(image.bitmap.width, image.bitmap.height)
+    const currentEdit = useEditor.getState().edit
+    const thumbBase = baseEditRef.current ?? {
+      adjustments: { ...currentEdit.adjustments },
+      grade: cloneGrade(currentEdit.grade),
+    }
+    const blendOpts: BlendLookOptions = { colorOnly, lockWhiteBalance: lockWb, lockRetouch: true }
 
     void (async () => {
       try {
         let rendered = 0
         for (const look of missing) {
           if (cancelled || !renderer) break
-          renderer.render({ ...baseEdit, ...blendLook(look, 100) }, width, height)
+          const blended = blendLook(look, 100, thumbBase, blendOpts)
+          renderer.render({ ...currentEdit, ...blended }, width, height)
           const blob = await canvasToBlob(canvas)
           if (cancelled) break
           const url = URL.createObjectURL(blob)
@@ -179,7 +216,7 @@ export function LooksPanel() {
     return () => {
       cancelled = true
     }
-  }, [image, displayedLooks, thumbs])
+  }, [image, displayedLooks, thumbs, colorOnly, lockWb])
 
   useEffect(() => {
     return () => {
@@ -208,14 +245,35 @@ export function LooksPanel() {
     return () => window.removeEventListener('keydown', onKey)
   }, [image, visibleLooks, selected, amount, adaptive, adaptiveOffset])
 
+  const ensureBase = () => {
+    if (!baseEditRef.current) {
+      const cur = useEditor.getState().edit
+      baseEditRef.current = {
+        adjustments: { ...cur.adjustments },
+        grade: cloneGrade(cur.grade),
+      }
+    }
+    return baseEditRef.current
+  }
+
   const buildBlended = (look: Look, value: number) => {
-    const res = blendLook(look, value)
-    if (adaptive && look.id !== 'neutral') {
+    const base = ensureBase()
+    const blendOpts: BlendLookOptions = { colorOnly, lockWhiteBalance: lockWb, lockRetouch: true }
+    const res = blendLook(look, value, base, blendOpts)
+    // Guarantee 0% returns exact untouched base even when Adaptive is toggled on
+    const factor = Math.max(0, Math.min(1, value / 100))
+    if (adaptive && factor > 0 && look.id !== 'neutral') {
       res.adjustments = {
         ...res.adjustments,
-        exposure: Math.max(-5, Math.min(5, res.adjustments.exposure + adaptiveOffset.exposure)),
-        temperature: Math.max(-100, Math.min(100, res.adjustments.temperature + adaptiveOffset.temperature)),
-        tint: Math.max(-100, Math.min(100, res.adjustments.tint + adaptiveOffset.tint)),
+        exposure: colorOnly
+          ? res.adjustments.exposure
+          : Math.max(-5, Math.min(5, res.adjustments.exposure + adaptiveOffset.exposure * factor)),
+        temperature: lockWb
+          ? res.adjustments.temperature
+          : Math.max(-100, Math.min(100, res.adjustments.temperature + Math.round(adaptiveOffset.temperature * factor))),
+        tint: lockWb
+          ? res.adjustments.tint
+          : Math.max(-100, Math.min(100, res.adjustments.tint + Math.round(adaptiveOffset.tint * factor))),
       }
     }
     return res
@@ -238,6 +296,17 @@ export function LooksPanel() {
     const look = allLooks.find((p) => p.id === id)
     if (!look) return
     setSelected(id)
+    if (id !== 'neutral') {
+      setRecentIds((prev) => {
+        const next = [id, ...prev.filter((x) => x !== id)].slice(0, 12)
+        try {
+          localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+        } catch {
+          /* ignore */
+        }
+        return next
+      })
+    }
     commit(buildBlended(look, value), {
       kind: 'text',
       text: `${look.name} · ${value}%${adaptive && id !== 'neutral' ? ' (AI)' : ''}`,
@@ -292,15 +361,43 @@ export function LooksPanel() {
         />
       </div>
 
-      <div style={{ display: 'flex', gap: 4, marginBottom: 8, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 4, marginBottom: 6, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className="btn btn--active"
+          style={{ height: 24, padding: '0 8px', fontSize: 10, width: '100%' }}
+          disabled={!image || recommending}
+          onClick={() => void runRecommendTop5()}
+          title="Phân tích ánh sáng, màu sắc & khuôn mặt thực tế để gợi ý Top 5 bộ màu Studio Master phù hợp nhất"
+        >
+          {recommending ? 'Đang phân tích Top 5…' : '✦ AI Gợi ý Top 5 màu hợp ảnh này'}
+        </button>
         <button
           type="button"
           className={`btn${adaptive ? ' btn--active' : ''}`}
           style={{ height: 24, padding: '0 8px', fontSize: 10, flex: 1 }}
           onClick={() => setAdaptive((v) => !v)}
-          title="Chế độ AI Adaptive Look (Evoto): tự cân sáng & cân bằng trắng theo từng ảnh trước khi áp bộ màu"
+          title="Chế độ AI Adaptive: tự bù sáng & cân bằng trắng theo bộ phân tích tuyến tính dùng chung (trả đúng nền ở 0%)"
         >
-          {adaptive ? '✓ AI Thích ứng: Bật' : 'AI Thích ứng: Tắt'}
+          {adaptive ? '✓ AI Thích ứng' : 'AI Thích ứng'}
+        </button>
+        <button
+          type="button"
+          className={`btn${colorOnly ? ' btn--active' : ''}`}
+          style={{ height: 24, padding: '0 8px', fontSize: 10 }}
+          onClick={() => setColorOnly((v) => !v)}
+          title="Chỉ áp màu sắc, giữ nguyên ánh sáng (Phơi sáng/Highlights/Shadows) bạn đã chỉnh"
+        >
+          {colorOnly ? '✓ Chỉ màu' : 'Chỉ màu'}
+        </button>
+        <button
+          type="button"
+          className={`btn${lockWb ? ' btn--active' : ''}`}
+          style={{ height: 24, padding: '0 8px', fontSize: 10 }}
+          onClick={() => setLockWb((v) => !v)}
+          title="Khóa Cân bằng trắng hiện tại khi đổi bộ màu"
+        >
+          {lockWb ? '✓ Khóa WB' : 'Khóa WB'}
         </button>
         <button
           type="button"
@@ -310,7 +407,7 @@ export function LooksPanel() {
           onClick={saveCurrentAsUserLook}
           title="Lưu toàn bộ thông số hiện tại thành Bộ màu cá nhân"
         >
-          + Lưu màu
+          + Lưu
         </button>
       </div>
 

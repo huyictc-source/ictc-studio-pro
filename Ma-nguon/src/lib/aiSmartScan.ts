@@ -1,6 +1,16 @@
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
 import type { Adjustments } from '../types/adjustments'
-import { DEFAULT_FACE_BEAUTY, detectFaces, type FaceBeautyOptions } from './faceAi'
+import { DEFAULT_FACE_BEAUTY, type FaceBeautyOptions } from './faceAi'
+import { analyzeImageDeep, type DeepImageAnalysis } from './deepImageAnalysis'
+
+export type AiMasterIntensity = 'gentle' | 'natural' | 'vivid' | 'deep'
+
+export const AI_INTENSITY_SCALE: Record<AiMasterIntensity, { label: string; factor: number }> = {
+  gentle: { label: 'Nhẹ nhàng', factor: 0.65 },
+  natural: { label: 'Tự nhiên', factor: 1.0 },
+  vivid: { label: 'Nổi bật', factor: 1.25 },
+  deep: { label: 'Chuyên sâu', factor: 1.45 },
+}
 
 export interface PixelTelemetry {
   totalPixels: number
@@ -16,6 +26,7 @@ export interface PixelTelemetry {
   diagnostics: string[]
   faceCount: number
   faces: NormalizedLandmark[][]
+  analysis: DeepImageAnalysis
 }
 
 export interface AiProposal {
@@ -34,285 +45,298 @@ export interface AiScanResult {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
+/** Scales a proposal's adjustments & face retouch cleanly by user-chosen intensity. */
+export function scaleProposal(
+  proposal: AiProposal,
+  intensity: AiMasterIntensity,
+): { adjustments: Partial<Adjustments>; faceBeauty: FaceBeautyOptions | null } {
+  const f = AI_INTENSITY_SCALE[intensity].factor
+  const scaledAdj: Partial<Adjustments> = {}
+  for (const [k, raw] of Object.entries(proposal.adjustments) as [keyof Adjustments, number][]) {
+    if (k === 'exposure') scaledAdj[k] = Number(clamp(raw * f, -1.5, 1.5).toFixed(2))
+    else if (k === 'denoise') scaledAdj[k] = Math.round(clamp(raw, 0, 65))
+    else scaledAdj[k] = Math.round(clamp(raw * f, -100, 100))
+  }
+  let scaledFace: FaceBeautyOptions | null = null
+  if (proposal.faceBeauty) {
+    scaledFace = { ...proposal.faceBeauty }
+    for (const key of [
+      'faceRelight',
+      'autoHeal',
+      'wrinkleSoften',
+      'darkCircles',
+      'eyeBrighten',
+      'eyeCleanCatchlight',
+      'teethWhiten',
+      'lipTint',
+      'cheekBlush',
+      'hairGloss',
+    ] as const) {
+      scaledFace[key] = Math.round(clamp(scaledFace[key] * f, 0, 70))
+    }
+  }
+  return { adjustments: scaledAdj, faceBeauty: scaledFace }
+}
+
 /**
- * Performs genuine pixel-level radiometric analysis + offline MediaPipe 468-pt face detection
- * and synthesizes 3 mathematically calibrated enhancement proposals for the current photo.
+ * AI Auto Master v4.0:
+ * Uses the unified DeepImageAnalysis engine (linear radiometrics, per-channel clipping,
+ * 1:1 native noise/sharpness, neutral-guided WB & offline 468-pt face detection)
+ * with ZERO artificial delays, and synthesizes scene-appropriate natural studio proposals.
  */
 export async function runAiPixelScan(
   bitmap: ImageBitmap,
   onStage?: (stage: number, text: string) => void,
 ): Promise<AiScanResult> {
-  const totalPixels = bitmap.width * bitmap.height
-  const mpLabel = (totalPixels / 1_000_000).toFixed(1)
-  onStage?.(1, `Đang quét ${mpLabel} triệu điểm ảnh (${bitmap.width}×${bitmap.height})…`)
+  const analysis = await analyzeImageDeep(bitmap, { onStage })
 
-  const w = 320
-  const h = Math.max(1, Math.round((w * bitmap.height) / Math.max(1, bitmap.width)))
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  ctx.drawImage(bitmap, 0, 0, w, h)
-  const px = ctx.getImageData(0, 0, w, h).data
+  onStage?.(4, 'Tính toán thông số riêng theo ảnh & phân hạng phương án tối ưu…')
 
-  const lums: number[] = []
-  let blown = 0
-  let crushed = 0
-  let sumMinCh = 0
-  let sr = 0
-  let sg = 0
-  let sb = 0
-  let wbCount = 0
-  let valid = 0
+  const hasFaces = analysis.faces.length > 0
+  const maxClip = Math.max(
+    analysis.channelClipHigh.r,
+    analysis.channelClipHigh.g,
+    analysis.channelClipHigh.b,
+  )
+  const isHazy = analysis.dynamicRangeStops < 6.5 && analysis.hazeLevel > 0.16
 
-  for (let i = 0; i < px.length; i += 4) {
-    if (px[i + 3] < 128) continue
-    valid++
-    const r = px[i] / 255
-    const g = px[i + 1] / 255
-    const b = px[i + 2] / 255
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    lums.push(lum)
-    if (lum > 0.96) blown++
-    if (lum < 0.04) crushed++
-    sumMinCh += Math.min(r, g, b)
-    if (lum > 0.12 && lum < 0.9) {
-      sr += px[i]
-      sg += px[i + 1]
-      sb += px[i + 2]
-      wbCount++
-    }
-  }
+  // Noise-aware sharpening: denoise first when high ISO noise is detected, cap sharpen if blurry/noisy
+  const baseDenoise =
+    analysis.lumaNoise > 42 || analysis.chromaNoise > 35
+      ? Math.round(clamp((analysis.lumaNoise + analysis.chromaNoise) * 0.35, 12, 42))
+      : analysis.lumaNoise > 26
+        ? 10
+        : 0
+  const safeSharp =
+    analysis.blurRisk === 'strong'
+      ? 10
+      : analysis.lumaNoise > 45
+        ? 8
+        : hasFaces
+          ? 12
+          : 18
 
-  lums.sort((a, b) => a - b)
-  const medianLum = lums[Math.floor(lums.length * 0.5)] ?? 0.45
-  const p10 = lums[Math.floor(lums.length * 0.1)] ?? 0.1
-  const p90 = lums[Math.floor(lums.length * 0.9)] ?? 0.85
-  const contrastSpread = p90 - p10
-  const blownPct = valid ? (blown / valid) * 100 : 0
-  const crushedPct = valid ? (crushed / valid) * 100 : 0
-  const hazeLevel = valid ? sumMinCh / valid : 0.15
+  const baseHighlights = maxClip > 3 ? -26 : -16
+  const baseShadows = analysis.isBacklit ? 24 : analysis.channelClipLow.any > 4 ? 22 : 12
+  const baseDehaze = isHazy ? 10 : 4
 
-  const suggestedEv = Number(clamp(Math.log2(0.47 / Math.max(0.08, medianLum)) * 0.55, -0.85, 1.1).toFixed(2))
-  let suggestedTemp = 0
-  let suggestedTint = 0
-  if (wbCount > 0) {
-    const mr = sr / wbCount
-    const mg = sg / wbCount
-    const mb = sb / wbCount
-    const avg = Math.max(20, (mr + mg + mb) / 3)
-    suggestedTemp = Math.round(clamp(((mb - mr) / avg) * 44, -24, 24))
-    suggestedTint = Math.round(clamp(((mg - (mr + mb) / 2) / avg) * 38, -16, 16))
-  }
+  // Identity-preserving natural studio retouch baseline (v4.0 calibrated)
+  const naturalSkinAdj: Partial<Adjustments> = hasFaces
+    ? {
+        skinSmooth: 12,
+        skinEven: 10,
+        skinUniformity: 9,
+        skinBrighten: 6,
+        skinRosy: 4,
+        skinDeshine: Math.max(...analysis.faceSamples.map((f) => f.foreheadSpecularPct), 0) > 10 ? 16 : 8,
+      }
+    : {}
 
-  onStage?.(2, 'Phân tích dải động sáng, cân bằng trắng & độ trong không khí…')
-  await new Promise((r) => setTimeout(r, 380))
+  const proposals: AiProposal[] = []
 
-  onStage?.(3, 'Kích hoạt AI nhận diện lưới 468 điểm khuôn mặt (Offline)…')
-  let faces: NormalizedLandmark[][] = []
-  try {
-    faces = await detectFaces(canvas)
-  } catch {
-    faces = []
-  }
-  await new Promise((r) => setTimeout(r, 320))
-
-  const hasFaces = faces.length > 0
-  const isBacklit = hasFaces && blownPct > 4 && medianLum < 0.42
-  const isNight = medianLum < 0.22
-  const isHazy = contrastSpread < 0.48 && hazeLevel > 0.18
-
-  const sceneLabel = hasFaces
-    ? faces.length > 1
-      ? `Chân dung nhóm (${faces.length} khuôn mặt)`
-      : isBacklit
-        ? 'Chân dung ngược sáng'
-        : 'Chân dung Studio / Ngoại cảnh'
-    : isNight
-      ? 'Ảnh đêm / Thiếu sáng'
-      : 'Phong cảnh & Du lịch'
-
-  const diagnostics: string[] = []
-  if (hasFaces) diagnostics.push(`Phát hiện ${faces.length} khuôn mặt (lưới AI 468 điểm)`)
-  if (suggestedEv > 0.18) diagnostics.push(`Thiếu sáng nhẹ (bù +${suggestedEv.toFixed(2)} EV)`)
-  else if (suggestedEv < -0.18) diagnostics.push(`Dư sáng nhẹ (giảm ${suggestedEv.toFixed(2)} EV)`)
-  else diagnostics.push('Ánh sáng gốc khá cân bằng')
-
-  if (blownPct > 3.5) diagnostics.push(`Vùng sáng mạnh (${blownPct.toFixed(1)}%) — cần nén highlight`)
-  if (Math.abs(suggestedTemp) >= 7) {
-    diagnostics.push(suggestedTemp < 0 ? 'Có ám vàng ấm — cần khử vàng làm trong' : 'Hơi ám lạnh — cần cân ấm da')
-  }
-  if (isHazy) diagnostics.push('Có lớp sương/mù nhẹ — cần khử mù tăng độ trong')
-
-  onStage?.(4, 'Tổng hợp 3 phương án làm đẹp tối ưu nhất…')
-  await new Promise((r) => setTimeout(r, 260))
-
-  const baseHighlights = blownPct > 3 ? -30 : -20
-  const baseShadows = crushedPct > 4 || isBacklit ? 30 : 20
-  const baseDehaze = isHazy ? 14 : 6
-
-  const proposals: AiProposal[] = [
-    {
-      id: 'ai_clear_natural',
-      badge: 'KHUYÊN DÙNG',
-      title: hasFaces ? 'Trong Trẻo & Da Sứ Tự Nhiên' : 'Trong Vắt Pha Lê & Tự Nhiên',
-      subtitle: hasFaces
-        ? 'Cân sáng/WB chuẩn, da trắng hồng mịn lỗ chân lông, tự xóa mụn, rãnh cười & sáng mắt.'
-        : 'Cân sáng/WB thông minh, khử mù làm trong bầu trời, mở vùng tối & tăng độ sắc nét.',
-      adjustments: {
-        exposure: clamp(suggestedEv + 0.12, -1.2, 1.3),
-        temperature: suggestedTemp,
-        tint: clamp(suggestedTint + (hasFaces ? 3 : 0), -25, 25),
-        contrast: hasFaces ? 2 : 12,
-        highlights: baseHighlights,
-        shadows: baseShadows,
-        whites: 8,
-        dehaze: baseDehaze,
-        vibrance: 14,
-        colorDensity: hasFaces ? -4 : 16,
-        sharpness: 16,
-        glow: hasFaces ? 14 : 8,
-        ...(hasFaces
-          ? {
-              skinSmooth: 34,
-              skinEven: 28,
-              skinUniformity: 32,
-              skinBrighten: 16,
-              skinRosy: 22,
-              skinDeshine: 26,
-            }
-          : {}),
-      },
-      faceBeauty: hasFaces
-        ? {
-            ...DEFAULT_FACE_BEAUTY,
-            faceRelight: isBacklit ? 38 : 24,
-            autoHeal: 52,
-            wrinkleSoften: 34,
-            darkCircles: 48,
-            eyeBrighten: 40,
-            eyeCleanCatchlight: 48,
-            teethWhiten: 42,
-            lipTint: 16,
-            cheekBlush: 12,
-          }
-        : null,
+  // 1. Always: Tự nhiên cao cấp (Natural Premium — preserves identity & pores)
+  proposals.push({
+    id: 'ai_natural_premium',
+    badge: 'KHUYÊN DÙNG',
+    title: 'Tự Nhiên Cao Cấp (Natural DSLR)',
+    subtitle: hasFaces
+      ? 'Giữ nguyên lỗ chân lông & đường nét nhận dạng, cân sáng/WB chuẩn, da sạch tự nhiên.'
+      : 'Cân sáng tuyến tính & cân bằng trắng chuẩn, cứu vùng sáng, giữ màu trung thực như máy ảnh chuyên nghiệp.',
+    adjustments: {
+      exposure: clamp(analysis.suggestedEv, -0.9, 1.0),
+      temperature: analysis.suggestedTemp,
+      tint: analysis.suggestedTint,
+      contrast: hasFaces ? 4 : 10,
+      highlights: baseHighlights,
+      shadows: baseShadows,
+      whites: maxClip > 4 ? 0 : 6,
+      dehaze: baseDehaze,
+      vibrance: 10,
+      denoise: baseDenoise,
+      sharpness: safeSharp,
+      ...naturalSkinAdj,
     },
-    {
-      id: 'ai_studio_vip',
-      badge: 'VIP STUDIO',
-      title: hasFaces ? 'Chân Dung Tạp Chí Cao Cấp' : 'Phong Cảnh Hùng Vĩ Sắc Nét',
-      subtitle: hasFaces
-        ? 'Tạo khối Dodge & Burn 3D, da sứ đều màu, makeup nhẹ & mắt long lanh chuẩn studio.'
-        : 'Nổi khối mây trời, độ đậm màu phim sâu sang trọng & chi tiết sắc nét chuẩn triển lãm.',
+    faceBeauty: hasFaces
+      ? {
+          ...DEFAULT_FACE_BEAUTY,
+          faceRelight: analysis.isBacklit ? 28 : 12,
+          autoHeal: 22,
+          wrinkleSoften: 12,
+          darkCircles: 22,
+          eyeBrighten: 16,
+          eyeCleanCatchlight: 18,
+          teethWhiten: 8,
+          lipTint: 0,
+          cheekBlush: 0,
+        }
+      : null,
+  })
+
+  // 2. Scene-tailored: Korean Airy / Wedding Fine Art for portraits & bright scenes
+  if (hasFaces || analysis.isHighKey) {
+    proposals.push({
+      id: 'ai_korean_airy',
+      badge: 'TRONG TRẺO',
+      title: analysis.sceneCategory === 'wedding' ? 'Ảnh Cưới Fine Art (Ivory)' : 'Trong Trẻo Hàn Quốc',
+      subtitle: 'Vùng sáng chuyển êm như lụa, bảo vệ váy trắng, da sáng khỏe trong trẻo tự nhiên.',
       adjustments: {
-        exposure: clamp(suggestedEv + 0.06, -1.2, 1.2),
-        temperature: clamp(suggestedTemp + 4, -30, 30),
-        tint: clamp(suggestedTint + 2, -25, 25),
-        contrast: 16,
-        highlights: baseHighlights - 6,
-        shadows: baseShadows - 4,
-        blacks: -6,
-        dehaze: baseDehaze + 6,
-        vibrance: 16,
-        colorDensity: 28,
-        filmPrint: 32,
-        clarity: 12,
-        sharpness: 20,
-        dodgeBurn: hasFaces ? 28 : 16,
-        vignette: 12,
-        ...(hasFaces
-          ? {
-              skinSmooth: 42,
-              skinEven: 36,
-              skinUniformity: 38,
-              skinBrighten: 18,
-              skinRosy: 20,
-              skinDeshine: 34,
-            }
-          : {}),
-      },
-      faceBeauty: hasFaces
-        ? {
-            ...DEFAULT_FACE_BEAUTY,
-            faceRelight: 34,
-            autoHeal: 64,
-            wrinkleSoften: 46,
-            darkCircles: 58,
-            eyeBrighten: 50,
-            eyeCleanCatchlight: 62,
-            teethWhiten: 52,
-            lipTint: 28,
-            lipColor: 'rose',
-            lipGloss: 26,
-            eyebrowFill: 22,
-            eyeshadow: 18,
-            cheekBlush: 22,
-            hairGloss: 28,
-            hairVolume: 20,
-          }
-        : null,
-    },
-    {
-      id: 'ai_cinema_art',
-      badge: 'NGHỆ THUẬT',
-      title: 'Điện Ảnh Nghệ Thuật (Phim 2383)',
-      subtitle: 'Nén vùng sáng êm như nhung kiểu phim 2383, độ đậm màu trừ sâu lắng & ánh sáng mềm.',
-      adjustments: {
-        exposure: clamp(suggestedEv + 0.04, -1.2, 1.2),
-        temperature: clamp(suggestedTemp + 8, -30, 30),
-        tint: suggestedTint,
-        contrast: 12,
+        exposure: clamp(analysis.suggestedEv + 0.14, -0.8, 1.1),
+        temperature: clamp(analysis.suggestedTemp - 2, -22, 22),
+        tint: clamp(analysis.suggestedTint + 3, -16, 16),
+        contrast: -2,
         highlights: baseHighlights - 4,
-        shadows: baseShadows - 6,
-        colorDensity: 34,
-        filmPrint: 56,
-        fade: 10,
-        glow: 18,
-        halation: 16,
-        grain: 12,
-        vignette: 16,
+        shadows: baseShadows + 6,
+        whites: 4,
+        dehaze: Math.max(0, baseDehaze - 2),
+        vibrance: 12,
+        colorDensity: -4,
+        glow: 10,
+        denoise: baseDenoise,
+        sharpness: Math.max(8, safeSharp - 2),
         ...(hasFaces
           ? {
-              skinSmooth: 28,
-              skinEven: 26,
-              skinUniformity: 28,
-              skinRosy: 14,
+              skinSmooth: 14,
+              skinEven: 12,
+              skinUniformity: 11,
+              skinBrighten: 9,
+              skinRosy: 7,
+              skinDeshine: 14,
             }
           : {}),
       },
       faceBeauty: hasFaces
         ? {
             ...DEFAULT_FACE_BEAUTY,
-            faceRelight: 22,
-            autoHeal: 45,
-            wrinkleSoften: 28,
-            darkCircles: 40,
-            eyeBrighten: 34,
-            eyeCleanCatchlight: 42,
-            teethWhiten: 34,
-            lipTint: 18,
-            lipColor: 'coral',
+            faceRelight: analysis.isBacklit ? 32 : 16,
+            autoHeal: 26,
+            wrinkleSoften: 14,
+            darkCircles: 26,
+            eyeBrighten: 20,
+            eyeCleanCatchlight: 24,
+            teethWhiten: 12,
+            lipTint: 8,
+            lipColor: 'rose',
+            cheekBlush: 6,
           }
         : null,
+    })
+  }
+
+  // 3. Studio / Editorial / Landscape Pro
+  proposals.push({
+    id: 'ai_editorial_studio',
+    badge: hasFaces ? 'STUDIO PRO' : 'NGOẠI CẢNH',
+    title: hasFaces ? 'Chân Dung Studio & Tạp Chí' : 'Rực Rỡ Ngoại Cảnh & Chiều Sâu',
+    subtitle: hasFaces
+      ? 'Tạo khối sáng tối Dodge & Burn tinh tế, màu phim sâu sang trọng, giữ chi tiết tóc & vải.'
+      : 'Tăng chiều sâu mây trời, độ đậm màu quang học (Color Density) & vi tương phản sắc nét.',
+    adjustments: {
+      exposure: clamp(analysis.suggestedEv + 0.04, -0.9, 0.95),
+      temperature: clamp(analysis.suggestedTemp + 3, -24, 24),
+      tint: analysis.suggestedTint,
+      contrast: 12,
+      highlights: baseHighlights - 4,
+      shadows: baseShadows - 2,
+      blacks: -5,
+      dehaze: baseDehaze + 4,
+      vibrance: 14,
+      colorDensity: hasFaces ? 16 : 24,
+      filmPrint: 24,
+      clarity: hasFaces ? 4 : 10,
+      dodgeBurn: hasFaces ? 16 : 10,
+      denoise: baseDenoise,
+      sharpness: safeSharp + 4,
+      vignette: 8,
+      ...(hasFaces
+        ? {
+            skinSmooth: 15,
+            skinEven: 12,
+            skinUniformity: 12,
+            skinBrighten: 8,
+            skinRosy: 5,
+            skinDeshine: 18,
+          }
+        : {}),
     },
-  ]
+    faceBeauty: hasFaces
+      ? {
+          ...DEFAULT_FACE_BEAUTY,
+          faceRelight: analysis.isBacklit ? 30 : 18,
+          autoHeal: 28,
+          wrinkleSoften: 18,
+          darkCircles: 28,
+          eyeBrighten: 22,
+          eyeCleanCatchlight: 26,
+          teethWhiten: 14,
+          lipTint: 12,
+          lipColor: 'rose',
+          cheekBlush: 8,
+          hairGloss: 14,
+        }
+      : null,
+  })
+
+  // 4. Điện ảnh Cinematic (2383) — great for backlit, night, sunset, and editorial portraits
+  proposals.push({
+    id: 'ai_cinematic_2383',
+    badge: 'ĐIỆN ẢNH',
+    title: 'Điện Ảnh Sang Trọng (Film 2383)',
+    subtitle: 'Cuộn vùng sáng mềm kiểu phim chiếu rạp 2383, chiều sâu điện ảnh, bảo toàn chi tiết vùng tối.',
+    adjustments: {
+      exposure: clamp(analysis.suggestedEv, -0.9, 0.9),
+      temperature: clamp(analysis.suggestedTemp + (analysis.intentionalWarmScene ? 2 : 6), -24, 24),
+      tint: analysis.suggestedTint,
+      contrast: 10,
+      highlights: baseHighlights - 4,
+      shadows: baseShadows - 4,
+      colorDensity: 24,
+      filmPrint: 44,
+      fade: 6,
+      glow: 10,
+      halation: 10,
+      grain: 8,
+      vignette: 12,
+      denoise: baseDenoise,
+      sharpness: safeSharp,
+      ...(hasFaces
+        ? {
+            skinSmooth: 11,
+            skinEven: 9,
+            skinUniformity: 8,
+            skinRosy: 3,
+          }
+        : {}),
+    },
+    faceBeauty: hasFaces
+      ? {
+          ...DEFAULT_FACE_BEAUTY,
+          faceRelight: analysis.isBacklit ? 26 : 14,
+          autoHeal: 20,
+          wrinkleSoften: 10,
+          darkCircles: 20,
+          eyeBrighten: 16,
+          eyeCleanCatchlight: 18,
+          teethWhiten: 6,
+        }
+      : null,
+  })
 
   return {
     telemetry: {
-      totalPixels,
-      medianLum,
-      blownPct,
-      crushedPct,
-      contrastSpread,
-      hazeLevel,
-      suggestedEv,
-      suggestedTemp,
-      suggestedTint,
-      sceneLabel,
-      diagnostics,
-      faceCount: faces.length,
-      faces,
+      totalPixels: analysis.totalPixels,
+      medianLum: analysis.medianDisplayLum,
+      blownPct: analysis.channelClipHigh.any,
+      crushedPct: analysis.channelClipLow.any,
+      contrastSpread: analysis.percentiles.p90 - analysis.percentiles.p10,
+      hazeLevel: analysis.hazeLevel,
+      suggestedEv: analysis.suggestedEv,
+      suggestedTemp: analysis.suggestedTemp,
+      suggestedTint: analysis.suggestedTint,
+      sceneLabel: analysis.sceneLabel,
+      diagnostics: analysis.issues.map((i) => `${i.title}: ${i.recommendation}`),
+      faceCount: analysis.faces.length,
+      faces: analysis.faces,
+      analysis,
     },
     proposals,
   }

@@ -250,13 +250,17 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v3.11.2</span>
-              {image.isRaw && <span style={{ color: '#93c5fd', fontWeight: 600 }}>RAW</span>}
+              <span>ICTC Studio Pro v4.0.0</span>
+              {image.isRaw && (
+                <span style={{ color: '#93c5fd', fontWeight: 600 }} title="Đang giải mã từ ảnh xem trước JPEG nhúng trong tệp RAW">
+                  RAW · Xem nhanh JPEG nhúng
+                </span>
+              )}
               <span>
                 {image.originalWidth} × {image.originalHeight} px
               </span>
               {image.exif?.formatted && <span>{image.exif.formatted}</span>}
-              <span>16-bit GPU · 100% Cục bộ</span>
+              <span>16-bit GPU · Không phá hủy · 100% Cục bộ</span>
             </div>
           )}
         </main>

@@ -123,13 +123,13 @@ void main() {
   ) {
     float mask = skinMask(clamp(c, 0.0, 1.0));
     if (mask > 0.005) {
-      // 1. Frequency-separation skin smooth: smooth low-frequency blotches
-      //    while re-injecting 35% of fine pore micro-texture and guarding edges.
+      // 1. Frequency-separation skin smooth (v4.0): smooth low-frequency blotches
+      //    while re-injecting 62% of fine pore micro-texture & tightly guarding edges.
       if (u_skinSmooth > 0.0) {
         vec3 micro = c - softened(v_uv);
-        float edgeGuard = 1.0 - smoothstep(0.035, 0.16, length(c - blurred));
-        vec3 smoothSkin = blurred + micro * 0.38;
-        c = mix(c, smoothSkin, mask * u_skinSmooth * 0.78 * edgeGuard);
+        float edgeGuard = 1.0 - smoothstep(0.024, 0.115, length(c - blurred));
+        vec3 smoothSkin = blurred + micro * 0.62;
+        c = mix(c, smoothSkin, mask * u_skinSmooth * 0.68 * edgeGuard);
       }
 
       // 2. Skin tone evenness: pulls red/sallow blotches smoothly toward the
@@ -138,24 +138,23 @@ void main() {
         float lumC = dot(c, LUMA);
         float lumB = max(dot(blurred, LUMA), 1e-4);
         vec3 evenTarget = clamp(blurred * (lumC / lumB), 0.0, 1.0);
-        c = mix(c, evenTarget, mask * u_skinEven * 0.62);
+        c = mix(c, evenTarget, mask * u_skinEven * 0.52);
       }
 
-      // 2b. Capture One-style Skin Tone Uniformity: harmonises stray redness,
-      //     yellowish casts and saturation spikes across skin toward a clean
-      //     balanced skin chroma while preserving exact luminance & pores.
+      // 2b. Per-person Skin Tone Uniformity (v4.0): harmonises local redness &
+      //     sallow blotches purely toward each subject's own local low-frequency
+      //     skin chroma — never forcing different people toward a single fixed
+      //     Cb/Cr hue, and preserving exact luminance & pores.
       if (u_skinUniformity > 0.0) {
         float lumC = dot(c, LUMA);
         float cb = -0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b;
         float cr =  0.5 * c.r - 0.418688 * c.g - 0.081312 * c.b;
         float cbB = -0.168736 * blurred.r - 0.331264 * blurred.g + 0.5 * blurred.b;
         float crB =  0.5 * blurred.r - 0.418688 * blurred.g - 0.081312 * blurred.b;
-        // Blend local chroma with ideal balanced porcelain-warm skin axis
-        float targetCb = mix(cbB, -0.062, 0.32);
-        float targetCr = mix(crB,  0.095, 0.32);
-        float uAmt = mask * u_skinUniformity * 0.72;
-        float nCb = mix(cb, targetCb, uAmt);
-        float nCr = mix(cr, targetCr, uAmt);
+        float edgeGuard = 1.0 - smoothstep(0.03, 0.14, length(c - blurred));
+        float uAmt = mask * u_skinUniformity * 0.62 * edgeGuard;
+        float nCb = mix(cb, cbB, uAmt);
+        float nCr = mix(cr, crB, uAmt);
         vec3 uniformRgb = vec3(
           lumC + 1.402 * nCr,
           lumC - 0.344136 * nCb - 0.714136 * nCr,

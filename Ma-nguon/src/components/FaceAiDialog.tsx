@@ -8,6 +8,7 @@ import {
   renderFaceBeauty,
   type FaceBeautyOptions,
 } from '../lib/faceAi'
+import { effectiveFaceOptions } from '../lib/retouchLayer'
 
 const PREVIEW_EDGE = 760
 
@@ -19,21 +20,21 @@ const AI_BEAUTY_PRESETS: {
 }[] = [
   {
     id: 'natural_glow',
-    name: 'Tự nhiên Rạng Rỡ',
-    desc: 'Tự xóa mụn, mờ rãnh cười/quầng thâm, sáng mắt ánh sao & trắng răng',
-    patch: { faceRelight: 26, autoHeal: 48, wrinkleSoften: 34, darkCircles: 45, eyeBrighten: 38, eyeCleanCatchlight: 45, teethWhiten: 42, lipTint: 16, cheekBlush: 12 },
+    name: 'Tự nhiên Chuẩn Studio',
+    desc: 'Giữ lỗ chân lông & đường nét gốc, xóa mụn nhẹ, mờ quầng thâm, sáng mắt tự nhiên',
+    patch: { faceRelight: 14, autoHeal: 22, wrinkleSoften: 12, darkCircles: 24, eyeBrighten: 16, eyeCleanCatchlight: 20, teethWhiten: 8, lipTint: 0, cheekBlush: 0, slimJaw: 0, slimNose: 0, eyeEnlarge: 0, smileLift: 0 },
   },
   {
     id: 'bridal_glam',
     name: 'Cô Dâu / Studio',
-    desc: 'Xóa mụn, mịn rãnh cười, mắt long lanh, môi bóng hồng & phồng chân tóc',
-    patch: { faceRelight: 38, autoHeal: 62, wrinkleSoften: 46, darkCircles: 62, eyeBrighten: 52, eyeCleanCatchlight: 64, teethWhiten: 58, lipTint: 34, lipColor: 'rose', lipGloss: 32, eyebrowFill: 26, eyeshadow: 24, cheekBlush: 28, hairGloss: 30, hairVolume: 26 },
+    desc: 'Xóa mụn, mịn rãnh cười tinh tế, mắt long lanh, môi hồng nhẹ & bóng tóc',
+    patch: { faceRelight: 22, autoHeal: 30, wrinkleSoften: 20, darkCircles: 32, eyeBrighten: 24, eyeCleanCatchlight: 30, teethWhiten: 15, lipTint: 14, lipColor: 'rose', lipGloss: 14, eyebrowFill: 12, eyeshadow: 10, cheekBlush: 12, hairGloss: 16, hairVolume: 12 },
   },
   {
     id: 'id_fresh',
     name: 'Ảnh Thẻ Tươi Tỉnh',
-    desc: 'Xóa mụn, xóa quầng thâm, khử lóa kính & sáng mắt tự nhiên',
-    patch: { faceRelight: 32, autoHeal: 52, wrinkleSoften: 28, darkCircles: 65, eyeBrighten: 44, eyeCleanCatchlight: 40, glassesGlare: 40, teethWhiten: 28, lipTint: 8, cheekBlush: 0 },
+    desc: 'Xóa mụn, mờ quầng thâm, khử lóa kính & sáng mắt giữ nguyên nhận dạng 100%',
+    patch: { faceRelight: 18, autoHeal: 24, wrinkleSoften: 14, darkCircles: 34, eyeBrighten: 20, eyeCleanCatchlight: 22, glassesGlare: 35, teethWhiten: 10, lipTint: 4, cheekBlush: 0, slimJaw: 0, slimNose: 0, eyeEnlarge: 0, smileLift: 0 },
   },
   {
     id: 'reset',
@@ -45,13 +46,22 @@ const AI_BEAUTY_PRESETS: {
 
 export function FaceAiDialog({ onClose }: { onClose: () => void }) {
   const image = useEditor((s) => s.image)
-  const [opts, setOpts] = useState<FaceBeautyOptions>({
-    ...DEFAULT_FACE_BEAUTY,
-    faceRelight: 26,
-    darkCircles: 45,
-    eyeBrighten: 38,
-    teethWhiten: 40,
-  })
+  const existingLayer = useEditor((s) => s.edit.faceRetouch)
+  const [opts, setOpts] = useState<FaceBeautyOptions>(() =>
+    existingLayer?.options
+      ? { ...DEFAULT_FACE_BEAUTY, ...existingLayer.options }
+      : {
+          ...DEFAULT_FACE_BEAUTY,
+          faceRelight: 14,
+          autoHeal: 22,
+          darkCircles: 24,
+          eyeBrighten: 16,
+          teethWhiten: 8,
+        },
+  )
+  const [preserveIdentity, setPreserveIdentity] = useState(existingLayer?.preserveIdentity ?? true)
+  const [gentleMode, setGentleMode] = useState(existingLayer?.gentleMode ?? false)
+  const [lockedFaces, setLockedFaces] = useState<number[]>(existingLayer?.lockedFaceIndices ?? [])
   const [faces, setFaces] = useState<NormalizedLandmark[][]>([])
   const [detecting, setDetecting] = useState(true)
   const [detectError, setDetectError] = useState<string | null>(null)
@@ -69,12 +79,17 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
 
     void (async () => {
       try {
-        const blob = await renderToBlob(image.bitmap, useEditor.getState().edit, {
-          format: 'image/png',
-          quality: 1,
-          maxEdge: PREVIEW_EDGE,
-          colorSpace: 'srgb',
-        })
+        const curEdit = useEditor.getState().edit
+        const blob = await renderToBlob(
+          image.bitmap,
+          { ...curEdit, faceRetouch: null },
+          {
+            format: 'image/png',
+            quality: 1,
+            maxEdge: PREVIEW_EDGE,
+            colorSpace: 'srgb',
+          },
+        )
         const bmp = await createImageBitmap(blob)
         if (cancelled) {
           bmp.close()
@@ -111,45 +126,45 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
     const src = srcCanvasRef.current
     const out = previewCanvasRef.current
     if (!src || !out) return
-    if (compareOrig || faces.length === 0) {
+    const lockedSet = new Set(lockedFaces)
+    const activeFaces = faces.filter((_, idx) => !lockedSet.has(idx))
+    if (compareOrig || activeFaces.length === 0) {
       out.width = src.width
       out.height = src.height
       out.getContext('2d')!.drawImage(src, 0, 0)
       return
     }
-    renderFaceBeauty(src, out, faces, opts)
-  }, [faces, opts, compareOrig])
+    const eff = effectiveFaceOptions({
+      options: opts,
+      faces: activeFaces,
+      lockedFaceIndices: lockedFaces,
+      preserveIdentity,
+      gentleMode,
+    })
+    renderFaceBeauty(src, out, activeFaces, { ...eff, showMesh: opts.showMesh })
+  }, [faces, opts, compareOrig, lockedFaces, preserveIdentity, gentleMode])
 
-  const applyToImage = async () => {
+  // 100% NON-DESTRUCTIVE: commits faceRetouch layer into Edit without baking PNG or losing history/crop
+  const applyToImage = () => {
     if (!image || faces.length === 0 || applying) return
     setApplying(true)
-    const state = useEditor.getState()
-    const savedAdjustments = structuredClone(state.edit.adjustments)
-    const savedGrade = structuredClone(state.edit.grade)
-
     try {
-      const fullSrc = document.createElement('canvas')
-      fullSrc.width = image.bitmap.width
-      fullSrc.height = image.bitmap.height
-      fullSrc.getContext('2d')!.drawImage(image.bitmap, 0, 0)
-
-      const fullOut = document.createElement('canvas')
-      // Reuse the exact normalized 0..1 landmarks scaled cleanly onto the full-resolution bitmap
-      renderFaceBeauty(fullSrc, fullOut, faces, { ...opts, showMesh: false })
-
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        fullOut.toBlob((b) => (b ? resolve(b) : reject(new Error('Không xuất được ảnh AI.'))), 'image/png')
-      })
-      const file = new File([blob], `${image.name}.png`, { type: 'image/png' })
-      await useEditor.getState().openFile(file)
       useEditor.getState().commit(
-        { adjustments: savedAdjustments, grade: savedGrade },
-        { kind: 'text', text: `AI Làm đẹp 468 điểm (${faces.length} khuôn mặt)` },
+        {
+          faceRetouch: {
+            options: { ...opts, showMesh: false },
+            faces,
+            lockedFaceIndices: lockedFaces,
+            preserveIdentity,
+            gentleMode,
+          },
+        },
+        { kind: 'text', text: `AI Làm đẹp 468 điểm (${faces.length - lockedFaces.length}/${faces.length} khuôn mặt)` },
       )
       void window.sacDesktop?.trackEvent('ai_face', { faces: faces.length })
       useEditor.getState().notify({
         kind: 'info',
-        message: `Đã áp dụng AI Làm đẹp cho ${faces.length} khuôn mặt (giữ nguyên công thức màu đang chỉnh).`,
+        message: `Đã lưu lớp AI Làm đẹp không phá hủy cho ${faces.length - lockedFaces.length}/${faces.length} khuôn mặt (giữ nguyên ảnh gốc, crop & Undo).`,
       })
       onClose()
     } finally {
@@ -172,6 +187,38 @@ export function FaceAiDialog({ onClose }: { onClose: () => void }) {
         <div className="dialog__body studio-modal__grid">
           <div className="studio-modal__preview">
             <canvas ref={previewCanvasRef} className="id-canvas" style={{ maxHeight: 430 }} />
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <label className="ai-check" title="Khóa biến dạng khuôn mặt, giữ nguyên lỗ chân lông và nét riêng">
+                <input type="checkbox" checked={preserveIdentity} onChange={(e) => setPreserveIdentity(e.target.checked)} />
+                <span>Bảo vệ diện mạo gốc</span>
+              </label>
+              <label className="ai-check" title="Giảm nhẹ toàn bộ cường độ làm đẹp cho trẻ em & người cao tuổi">
+                <input type="checkbox" checked={gentleMode} onChange={(e) => setGentleMode(e.target.checked)} />
+                <span>Chế độ nhẹ (Trẻ em / Người lớn tuổi)</span>
+              </label>
+            </div>
+            {faces.length > 1 && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
+                {faces.map((_, idx) => {
+                  const locked = lockedFaces.includes(idx)
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      className={`btn${locked ? '' : ' btn--active'}`}
+                      style={{ height: 22, padding: '0 8px', fontSize: 10.5 }}
+                      onClick={() =>
+                        setLockedFaces((prev) =>
+                          prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx],
+                        )
+                      }
+                    >
+                      {locked ? `🔒 Mặt #${idx + 1} (Khóa)` : `✓ Mặt #${idx + 1}`}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
               <span className="version-badge">
                 {detecting

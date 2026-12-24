@@ -1,8 +1,8 @@
-ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v3.11.2 (341 BỘ MÀU CHUẨN STUDIO · DÙNG THỬ 7 NGÀY · PRO LICENSE)
+ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v4.0.0 (381 BỘ MÀU STUDIO MASTER · AI AUTO MASTER · KHÔNG PHÁ HỦY)
 KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN QUYỀN CẤP ĐỘ 2
 
 1. FILE CÀI ĐẶT CHUẨN WINDOWS x64 (SemVer + Arch):
-   Bo-cai-dat\ICTC-Studio-Pro-3.11.2-win-x64-Setup.exe
+   Bo-cai-dat\ICTC-Studio-Pro-4.0.0-win-x64-Setup.exe
 
 2. BẢN CHẠY NGAY (PORTABLE, KHÔNG CẦN CÀI):
    Chuong-trinh\ICTC-Studio-Pro.exe
@@ -13,7 +13,13 @@ KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN 
    - Bản quyền & giấy phép mã nguồn mở: COPYRIGHT-AND-LICENSES.md
    - Mã kiểm tra toàn vẹn tệp cài đặt: Bo-cai-dat\SHA256SUMS.txt
 
-KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v3.11.2:
+KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v4.0.0:
+- CHỈNH SỬA KHÔNG PHÁ HỦY TOÀN DIỆN (NON-DESTRUCTIVE v4.0): Lớp AI Làm đẹp 468 điểm lưu độc lập trong Edit (không còn ghi đè PNG làm mất crop/curves/lịch sử/không gian màu), Undo 1 chạm khôi phục trọn vẹn; Preview, Áp dụng và Xuất ảnh đồng nhất 100%.
+- AI DEEP IMAGE ANALYSIS & AI AUTO MASTER: Đo ánh sáng tuyến tính (P1–P99, dải động EV), cháy sáng từng kênh R/G/B, cân bằng trắng theo vùng trung tính có độ tin cậy, đo độ nét & nhiễu sáng/màu 1:1 từ ảnh gốc, điểm chất lượng 100 theo công thức minh bạch; 4 mức cường độ, chế độ Bảo vệ diện mạo gốc, chế độ nhẹ cho trẻ em/người cao tuổi và khóa từng khuôn mặt trong ảnh nhóm.
+- 40 BỘ MÀU STUDIO MASTER v4 + ADAPTIVE SMART PRESET + AI GỢI Ý TOP 5: Bảo toàn bản chỉnh nền khi đổi màu A -> B -> A, kéo 0% trả đúng 100% ảnh nền, tùy chọn Chỉ màu / Khóa WB / Khóa da, gợi ý Top 5 màu hợp cảnh và lịch sử màu dùng gần đây.
+- RETOUCH DA FREQUENCY SEPARATION THẾ HỆ MỚI: Giữ 62% kết cấu lỗ chân lông, đồng nhất sắc da theo từng người (không ép về 1 màu Cb/Cr cố định), không lem sang gỗ/tường/quần áo.
+- XUẤT ẢNH CHÍNH XÁC CAO >16MP (TILED RGBA16F) + TIFF 16-BIT 300 DPI + TĂNG NÉT MÀN HÌNH/IN ẤN + 8 CHẾ ĐỘ STUDIO LIGHTING.
+- CHẾ ĐỘ THƯƠNG MẠI: DÙNG THỬ 7 NGÀY + BẢN QUYỀN PRO (GIỮ NGUYÊN 100%).
 - TINH GỌN & CHUẨN HÓA KHO 341 BỘ MÀU CHUẨN STUDIO: Xóa hoàn toàn toàn bộ 11 nhóm màu ICT Film (100 bộ) và 6 bộ màu bạc/lệch sáng (ICT xuân, Màu film tone trầm, Tone Mùa Thu Hàn Quốc, Urban Black Orange, Màu xanh Vintage, Yellow Tone); chuẩn hóa lại toàn bộ 37 bộ XMP tuyển chọn về thang sáng WebGL2 16-bit để mọi bộ màu đều tươi trong, sắc nét, dùng được ngay.
 - CHẾ ĐỘ THƯƠNG MẠI: DÙNG THỬ 7 NGÀY MIỄN PHÍ + KÍCH HOẠT MÃ BẢN QUYỀN PRO: Tự động đếm ngược 7 ngày dùng thử đầy đủ tính năng (ký HMAC-SHA256 gắn mã máy HWID, chống tua ngược đồng hồ Windows). Sau 7 ngày, ứng dụng tự khóa và yêu cầu nhập Mã Pro hợp lệ (được tạo từ Admin-System\dashboard.html, kiểm tra chữ ký toán học ngay cả khi không có mạng, đồng thời hỗ trợ kết nối Supabase để quản trị trực tuyến).
 - TỐI ƯU ENGINE PRESET + THUMBNAIL 60FPS & ĐƠN SẮC B&W GRAYMIXER: Trình nhập .XMP hỗ trợ 3-Way Color Grading (Shadows/Midtones/Highlights) & 8 kênh GrayMixer B&W; kho màu phân trang mượt 60 thẻ/lượt và render thumbnail WebGL2 theo nhịp 60fps.

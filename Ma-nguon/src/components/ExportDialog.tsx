@@ -66,7 +66,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
   const cropped = outputSize(edit.geometry, image.bitmap.width, image.bitmap.height)
   const target = exportDimensions(cropped.width, cropped.height, options.maxEdge)
-  const lossy = options.format !== 'image/png'
+  const lossy = options.format === 'image/jpeg' || options.format === 'image/webp'
 
   const handleExport = async () => {
     setExporting(true)
@@ -110,6 +110,30 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="field">
+            <span className="field__label">Tăng nét đầu ra (Màn hình / In ấn)</span>
+            <div className="segmented">
+              {[
+                ['none', 'Tắt'],
+                ['screen', 'Màn hình / MXH'],
+                ['print', 'In ấn 300 DPI'],
+              ].map(([mode, label]) => (
+                <button
+                  key={mode}
+                  aria-pressed={(options.outputSharpen ?? 'none') === mode}
+                  onClick={() => setExportOptions({ outputSharpen: mode as 'none' | 'screen' | 'print' })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {options.format === 'image/tiff' && (
+              <small style={{ color: 'var(--text-faint)', fontSize: 10.5, marginTop: 4, display: 'block' }}>
+                TIFF 16-bit không nén (300 DPI). Lưu ý: ảnh mở rộng từ nguồn 8-bit JPEG không tạo thêm bit gốc cảm biến.
+              </small>
+            )}
           </div>
 
           <div className="field">

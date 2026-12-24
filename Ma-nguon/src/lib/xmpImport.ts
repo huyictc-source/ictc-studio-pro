@@ -53,12 +53,12 @@ export function parseXmpPreset(text: string): { adjustments: Adjustments; grade:
     }
   }
 
-  mapAdj('Exposure2012', 'exposure', -5, 5)
-  mapAdj('Contrast2012', 'contrast', -100, 100)
-  mapAdj('Highlights2012', 'highlights', -100, 100)
-  mapAdj('Shadows2012', 'shadows', -100, 100)
-  mapAdj('Whites2012', 'whites', -100, 100)
-  mapAdj('Blacks2012', 'blacks', -100, 100)
+  mapAdj('Exposure2012', 'exposure', -5, 5, 0.5)
+  mapAdj('Contrast2012', 'contrast', -100, 100, 0.6)
+  mapAdj('Highlights2012', 'highlights', -100, 100, 0.35)
+  mapAdj('Shadows2012', 'shadows', -100, 100, 0.35)
+  mapAdj('Whites2012', 'whites', -100, 100, 0.25)
+  mapAdj('Blacks2012', 'blacks', -100, 100, 0.25)
   mapAdj('Dehaze', 'dehaze', -100, 100)
   mapAdj('IncrementalTemperature', 'temperature', -100, 100)
   mapAdj('IncrementalTint', 'tint', -100, 100)

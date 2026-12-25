@@ -1,8 +1,8 @@
-ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v4.0.1 (1.593 BỘ MÀU STUDIO MASTER · AI AUTO MASTER · PRO LICENSE)
+ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v4.1.0 (AI LỌC & GOM CỤM · ALBUM KHÁCH CHỌN HTML · 1.593 BỘ MÀU)
 KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN QUYỀN CẤP ĐỘ 2
 
 1. FILE CÀI ĐẶT CHUẨN WINDOWS x64 (SemVer + Arch):
-   Bo-cai-dat\ICTC-Studio-Pro-4.0.1-win-x64-Setup.exe
+   Bo-cai-dat\ICTC-Studio-Pro-4.1.0-win-x64-Setup.exe
 
 2. BẢN CHẠY NGAY (PORTABLE, KHÔNG CẦN CÀI):
    Chuong-trinh\ICTC-Studio-Pro.exe
@@ -13,7 +13,11 @@ KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN 
    - Bản quyền & giấy phép mã nguồn mở: COPYRIGHT-AND-LICENSES.md
    - Mã kiểm tra toàn vẹn tệp cài đặt: Bo-cai-dat\SHA256SUMS.txt
 
-KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v4.0.1 (BẢN VÁ HOÀN THIỆN SAU KIỂM TOÁN):
+KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v4.1.0 (QUY TRÌNH STUDIO ẢNH CƯỚI KHÉP KÍN):
+- AI LỌC ẢNH & GOM CỤM TRÙNG GÓC (AI BURST GROUPING & BEST SHOT): Tự tính mã dấu vân tay ảnh 64-bit dHash + điểm độ nét, mở mắt, ánh sáng & biểu cảm nụ cười → gom nhóm các tấm chụp liên thanh cùng góc máy và tự chọn tấm đẹp nhất từng cụm (✓).
+- ALBUM KHÁCH CHỌN NGOẠI TUYẾN (.HTML 1 FILE DUY NHẤT): Xuất nhanh 1 file .html tương tác có watermark mờ gửi thẳng qua Zalo/Drive cho cô dâu chú rể chọn ảnh (♥) & nhập ghi chú chỉnh sửa ngay trên điện thoại không cần cài app, không cần đăng nhập.
+- NHẬP DANH SÁCH KHÁCH CHỐT KHỚP FILE GỐC (RAW / JPG SYNC): Nhập tệp .ictc-select.json (hoặc danh sách .txt từ Zalo) → tự khớp chính xác từng file RAW/JPG gốc trong thư viện, gắn cờ Chọn (✓) và hiện trực tiếp ghi chú của khách trên ảnh.
+- KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v4.0.1 (BẢN VÁ HOÀN THIỆN SAU KIỂM TOÁN):
 - BẬT KHÓA BẢN QUYỀN THẬT SAU 7 NGÀY DÙNG THỬ: Cập nhật requireActivation: true trong license-config.json để hết hạn 7 ngày ứng dụng tự khóa và yêu cầu Mã Pro hợp lệ (tạo từ Admin-System\dashboard.html).
 - CHỐNG VỆT NỐI Ô (TILE SEAMS) KHI XUẤT >16MP + KẸP BIÊN PRESET: Tự động chuyển render nguyên khung khi ảnh >16MP có Vignette hoặc PowerWindow; kẹp biên min/max cho blendLook(); chuẩn hóa 62 bộ màu cực đoan trong kho 1.212 bộ màu Drive Pack (tổng 1.593 bộ màu).
 - CHỈNH SỬA KHÔNG PHÁ HỦY TOÀN DIỆN (NON-DESTRUCTIVE v4.0): Lớp AI Làm đẹp 468 điểm lưu độc lập trong Edit (không còn ghi đè PNG làm mất crop/curves/lịch sử/không gian màu), Undo 1 chạm khôi phục trọn vẹn; Preview, Áp dụng và Xuất ảnh đồng nhất 100%.

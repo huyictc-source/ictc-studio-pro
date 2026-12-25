@@ -12,6 +12,16 @@ export interface CullReport {
   faces: number
   /** True when at least one detected face has closed eyes (low Eye Aspect Ratio). */
   eyesClosed: boolean
+  /** Expression / smile score 0..100 derived from mouth-corner ratio on detected faces. */
+  smileScore: number
+  /** Composite studio culling score 0..100 (sharpness + eyes + lighting + smile). */
+  overallScore: number
+  /** 64-bit perceptual dHash (16 hex chars) for burst / duplicate scene grouping. */
+  dHash: string
+  /** Assigned scene/burst group number (1-based) after grouping. */
+  sceneGroup?: number
+  /** True when this photo is the highest-scoring shot inside its burst/scene group. */
+  isBestInGroup?: boolean
   /** Short Vietnamese issue tags for quick studio review. */
   issues: string[]
   /** Recommended rating 1..5 and pick/reject status. */
@@ -21,9 +31,6 @@ export interface CullReport {
 
 const ANALYSIS_EDGE = 384
 
-// MediaPipe 468-point eye contour landmarks for Eye Aspect Ratio (EAR)
-// Left eye: corners 33, 133; vertical pairs (160, 144) and (158, 153)
-// Right eye: corners 362, 263; vertical pairs (385, 380) and (387, 373)
 function eyeAspectRatio(
   face: NormalizedLandmark[],
   c1: number,
@@ -45,11 +52,109 @@ function eyeAspectRatio(
   return vert / horiz
 }
 
+/** Estimates natural smile/expression openness (0..100) from MediaPipe mouth landmarks. */
+function measureSmileScore(face: NormalizedLandmark[]): number {
+  const leftCorner = face[61]
+  const rightCorner = face[291]
+  const upperLip = face[13]
+  const lowerLip = face[14]
+  const leftEye = face[33]
+  const rightEye = face[263]
+  if (!leftCorner || !rightCorner || !upperLip || !lowerLip || !leftEye || !rightEye) return 50
+  const eyeSpan = Math.max(1e-4, Math.hypot(rightEye.x - leftEye.x, rightEye.y - leftEye.y))
+  const mouthWidth = Math.hypot(rightCorner.x - leftCorner.x, rightCorner.y - leftCorner.y)
+  const cornerY = (leftCorner.y + rightCorner.y) * 0.5
+  const centerY = (upperLip.y + lowerLip.y) * 0.5
+  const lift = (centerY - cornerY) / eyeSpan // positive when corners lift up
+  const ratio = mouthWidth / eyeSpan
+  return Math.max(0, Math.min(100, Math.round(45 + (ratio - 0.52) * 90 + lift * 220)))
+}
+
+/** Computes a compact 64-bit difference hash (dHash) for near-duplicate / burst grouping. */
+function computeDHash(source: HTMLCanvasElement): string {
+  const c = document.createElement('canvas')
+  c.width = 9
+  c.height = 8
+  const ctx = c.getContext('2d')!
+  ctx.drawImage(source, 0, 0, 9, 8)
+  const px = ctx.getImageData(0, 0, 9, 8).data
+  const lum = (x: number, y: number) => {
+    const i = (y * 9 + x) * 4
+    return 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]
+  }
+  let hex = ''
+  for (let y = 0; y < 8; y++) {
+    let byte = 0
+    for (let x = 0; x < 8; x++) {
+      if (lum(x, y) > lum(x + 1, y)) byte |= 1 << (7 - x)
+    }
+    hex += byte.toString(16).padStart(2, '0')
+  }
+  c.width = 0
+  c.height = 0
+  return hex
+}
+
+export function hammingDistanceHex(a: string, b: string): number {
+  if (a.length !== b.length) return 64
+  let dist = 0
+  for (let i = 0; i < a.length; i += 2) {
+    let x = parseInt(a.slice(i, i + 2), 16) ^ parseInt(b.slice(i, i + 2), 16)
+    while (x) {
+      dist += x & 1
+      x >>= 1
+    }
+  }
+  return dist
+}
+
+/**
+ * Groups consecutive/similar burst shots by perceptual dHash (Hamming <= 12)
+ * and crowns the highest-scoring photo in each group as Best Shot.
+ */
+export function groupBurstShots(
+  reports: CullReport[],
+  maxHamming = 12,
+): { groupCount: number; duplicatesMarked: number } {
+  const groupReps: { groupId: number; hash: string; members: CullReport[] }[] = []
+
+  for (const r of reports) {
+    let matched = groupReps.find((g) => hammingDistanceHex(g.hash, r.dHash) <= maxHamming)
+    if (!matched) {
+      matched = { groupId: groupReps.length + 1, hash: r.dHash, members: [] }
+      groupReps.push(matched)
+    }
+    r.sceneGroup = matched.groupId
+    matched.members.push(r)
+  }
+
+  let duplicatesMarked = 0
+  for (const g of groupReps) {
+    g.members.sort((a, b) => b.overallScore - a.overallScore)
+    g.members.forEach((m, idx) => {
+      m.isBestInGroup = idx === 0
+      if (idx > 0 && g.members.length > 1) {
+        duplicatesMarked++
+        if (!m.issues.includes(`Trùng góc #${g.groupId}`)) {
+          m.issues = [...m.issues, `Trùng góc #${g.groupId}`]
+        }
+        if (m.suggestedFlag === 'pick') {
+          m.suggestedFlag = 'none'
+          m.suggestedRating = Math.min(m.suggestedRating, 3)
+        }
+      }
+    })
+  }
+
+  return { groupCount: groupReps.length, duplicatesMarked }
+}
+
 /**
  * Analyzes a single photo for studio culling:
  *  - Laplacian variance sharpness (focus / camera shake)
  *  - Highlight & shadow clipping
- *  - Optional MediaPipe AI blink detection (Eye Aspect Ratio)
+ *  - 64-bit perceptual dHash for burst/scene grouping
+ *  - Optional MediaPipe AI blink & expression detection (468-point)
  */
 export async function analyzePhotoForCull(
   bitmap: ImageBitmap,
@@ -64,6 +169,7 @@ export async function analyzePhotoForCull(
   const ctx = canvas.getContext('2d')!
   ctx.drawImage(bitmap, 0, 0, w, h)
   const data = ctx.getImageData(0, 0, w, h).data
+  const dHash = computeDHash(canvas)
 
   const total = w * h
   const gray = new Float32Array(total)
@@ -80,7 +186,6 @@ export async function analyzePhotoForCull(
     else if (r <= 4 && g <= 4 && b <= 4) crushed++
   }
 
-  // Laplacian variance on center 70% region (where subject/focus typically sits)
   const x0 = Math.max(1, Math.floor(w * 0.15))
   const x1 = Math.min(w - 1, Math.ceil(w * 0.85))
   const y0 = Math.max(1, Math.floor(h * 0.15))
@@ -103,37 +208,57 @@ export async function analyzePhotoForCull(
 
   const mean = sumLap / Math.max(count, 1)
   const variance = Math.max(0, sumLap2 / Math.max(count, 1) - mean * mean)
-  // Map typical photo Laplacian variance (0..1800) onto 0..100 perceptual sharpness
   const sharpness = Math.min(100, Math.round(Math.sqrt(variance) * 2.5))
   const highlightClip = Number(((blown / total) * 100).toFixed(1))
   const shadowClip = Number(((crushed / total) * 100).toFixed(1))
 
   let facesCount = 0
   let eyesClosed = false
+  let smileScore = 50
 
   if (checkBlinks) {
     try {
       const faces = await detectFaces(canvas)
       facesCount = faces.length
-      for (const face of faces) {
-        const leftEar = eyeAspectRatio(face, 33, 133, 160, 144, 158, 153)
-        const rightEar = eyeAspectRatio(face, 362, 263, 385, 380, 387, 373)
-        const avgEar = (leftEar + rightEar) * 0.5
-        if (avgEar < 0.175) {
-          eyesClosed = true
-          break
+      if (faces.length > 0) {
+        let smileSum = 0
+        for (const face of faces) {
+          smileSum += measureSmileScore(face)
+          const leftEar = eyeAspectRatio(face, 33, 133, 160, 144, 158, 153)
+          const rightEar = eyeAspectRatio(face, 362, 263, 385, 380, 387, 373)
+          const avgEar = (leftEar + rightEar) * 0.5
+          if (avgEar < 0.175) {
+            eyesClosed = true
+          }
         }
+        smileScore = Math.round(smileSum / faces.length)
       }
     } catch {
       /* ignore face detector error on non-portrait images */
     }
   }
 
+  canvas.width = 0
+  canvas.height = 0
+
   const issues: string[] = []
   if (sharpness < 20) issues.push('Mờ / Out-net')
   if (eyesClosed) issues.push('Nhắm mắt')
   if (highlightClip > 14) issues.push('Cháy sáng')
   if (shadowClip > 28) issues.push('Quá tối')
+
+  const overallScore = Math.max(
+    0,
+    Math.min(
+      100,
+      Math.round(
+        sharpness * 0.55 +
+          (eyesClosed ? 0 : 25) +
+          Math.max(0, 15 - highlightClip * 0.6 - shadowClip * 0.3) +
+          (facesCount > 0 ? smileScore * 0.08 : 5),
+      ),
+    ),
+  )
 
   let suggestedFlag: CullReport['suggestedFlag'] = 'none'
   let suggestedRating = 3
@@ -158,6 +283,9 @@ export async function analyzePhotoForCull(
     shadowClip,
     faces: facesCount,
     eyesClosed,
+    smileScore,
+    overallScore,
+    dHash,
     issues,
     suggestedFlag,
     suggestedRating,

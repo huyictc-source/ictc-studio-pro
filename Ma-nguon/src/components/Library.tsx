@@ -4,7 +4,14 @@ import { decodeBlob } from '../lib/decode'
 import { freshEdit, type Edit } from '../types/edit'
 import { downloadBlob, renderToBlob, extensionFor } from '../lib/export'
 import { measureMedianLuminance } from '../lib/colorMatch'
-import { analyzePhotoForCull, type CullReport } from '../lib/autoCull'
+import { analyzePhotoForCull, groupBurstShots, type CullReport } from '../lib/autoCull'
+import {
+  buildClientProofingHtml,
+  buildProofingDataUrl,
+  fileStem,
+  parseClientSelection,
+  type ProofingItem,
+} from '../lib/clientGallery'
 import { DEFAULT_FACE_BEAUTY, detectFaces, renderFaceBeauty } from '../lib/faceAi'
 import { zipFiles } from '../lib/zip'
 
@@ -22,6 +29,8 @@ type Item = {
   rating: number // 0..5
   flag: FlagState
   cull?: CullReport
+  /** Retouch / print note imported from Client Proofing Gallery. */
+  clientNote?: string
 }
 
 function measureWbCast(bitmap: ImageBitmap): { rRatio: number; bRatio: number } {
@@ -60,6 +69,7 @@ export function Library() {
   const ref = useRef<Item[]>([])
   const active = useRef('')
   const locked = useRef(false)
+  const clientSelectInputRef = useRef<HTMLInputElement>(null)
   const image = useEditor((s) => s.image)
 
   const save = () => {
@@ -240,15 +250,15 @@ export function Library() {
     let enhanced = 0
     const preset = {
       ...DEFAULT_FACE_BEAUTY,
-      faceRelight: 24,
-      autoHeal: 48,
-      wrinkleSoften: 32,
-      darkCircles: 42,
-      eyeBrighten: 36,
-      eyeCleanCatchlight: 44,
-      teethWhiten: 38,
-      lipTint: 14,
-      cheekBlush: 10,
+      faceRelight: 16,
+      autoHeal: 24,
+      wrinkleSoften: 14,
+      darkCircles: 24,
+      eyeBrighten: 18,
+      eyeCleanCatchlight: 22,
+      teethWhiten: 10,
+      lipTint: 6,
+      cheekBlush: 4,
     }
     for (let i = 0; i < targets.length; i++) {
       const item = targets[i]
@@ -298,34 +308,111 @@ export function Library() {
     save()
     let rejected = 0
     let picked = 0
+    const reports: CullReport[] = []
     for (let i = 0; i < ref.current.length; i++) {
       const item = ref.current[i]
-      setProgress(`AI lọc lỗi ${i + 1}/${ref.current.length}`)
+      setProgress(`AI lọc & gom cụm ${i + 1}/${ref.current.length}`)
       let bitmap: ImageBitmap | undefined
       try {
         const decoded = await decodeBlob(item.file, item.file.name)
         bitmap = decoded.bitmap
         const report = await analyzePhotoForCull(bitmap, true)
         item.cull = report
-        item.flag = report.suggestedFlag
-        item.rating = report.suggestedRating
-        if (report.suggestedFlag === 'reject') rejected++
-        if (report.suggestedFlag === 'pick') picked++
+        reports.push(report)
       } catch {
         /* skip unreadable file */
       } finally {
         bitmap?.close()
       }
     }
+    const { groupCount, duplicatesMarked } = groupBurstShots(reports)
+    for (const item of ref.current) {
+      if (!item.cull) continue
+      item.flag = item.cull.suggestedFlag
+      item.rating = item.cull.suggestedRating
+      if (item.cull.suggestedFlag === 'reject') rejected++
+      if (item.cull.suggestedFlag === 'pick') picked++
+    }
     setItems([...ref.current])
     setBusy(false)
     setProgress('')
     locked.current = false
-    void window.sacDesktop?.trackEvent('ai_auto_cull', { total: ref.current.length, rejected })
+    void window.sacDesktop?.trackEvent('ai_auto_cull', { total: ref.current.length, rejected, groupCount })
     useEditor.getState().notify({
       kind: 'info',
-      message: `AI đã quét ${ref.current.length} ảnh: ${picked} ảnh Đạt (✓), ${rejected} ảnh Lỗi mờ/nhắm mắt (✕). Dùng bộ lọc để xem nhanh!`,
+      message: `AI đã quét ${ref.current.length} ảnh (${groupCount} cụm cảnh, ${duplicatesMarked} tấm trùng góc): ${picked} ảnh Đẹp nhất (✓), ${rejected} ảnh Lỗi mờ/nhắm mắt (✕).`,
     })
+  }
+
+  const exportClientGallery = async () => {
+    const targets = visibleItems
+    if (locked.current || targets.length === 0) return
+    const title = window.prompt('Tên Album gửi khách chọn ảnh (mở trực tiếp trên điện thoại/Zalo):', 'Album Chọn Ảnh Studio')
+    if (!title?.trim()) return
+    locked.current = true
+    setBusy(true)
+    save()
+    const proofItems: ProofingItem[] = []
+    for (let i = 0; i < targets.length; i++) {
+      const item = targets[i]
+      setProgress(`Tạo Album khách ${i + 1}/${targets.length}`)
+      let bitmap: ImageBitmap | undefined
+      try {
+        const decoded = await decodeBlob(item.file, item.file.name)
+        bitmap = decoded.bitmap
+        proofItems.push({
+          fileName: item.file.name,
+          stem: fileStem(item.file.name),
+          dataUrl: buildProofingDataUrl(bitmap, `${title.trim()} · ICTC`),
+          rating: item.rating,
+        })
+      } catch {
+        /* skip unreadable */
+      } finally {
+        bitmap?.close()
+      }
+    }
+    const html = buildClientProofingHtml(proofItems, title.trim())
+    downloadBlob(
+      new Blob([html], { type: 'text/html;charset=utf-8' }),
+      `Album-Khach-Chon-${title.trim().replace(/[^a-zA-Z0-9_-]/g, '_')}.html`,
+    )
+    setBusy(false)
+    setProgress('')
+    locked.current = false
+    useEditor.getState().notify({
+      kind: 'info',
+      message: `Đã xuất Album khách chọn (${proofItems.length} ảnh, có watermark mờ) dạng 1 file .html — gửi thẳng qua Zalo cho khách chọn & ghi chú!`,
+    })
+  }
+
+  const importClientSelection = async (file: File) => {
+    try {
+      const map = parseClientSelection(await file.text())
+      if (map.size === 0) {
+        useEditor.getState().notify({ kind: 'error', message: 'Không tìm thấy danh sách ảnh đã chọn trong tệp này.' })
+        return
+      }
+      let matched = 0
+      for (const item of ref.current) {
+        const stem = fileStem(item.file.name)
+        const hit = map.get(stem)
+        if (hit) {
+          item.flag = 'pick'
+          item.rating = Math.max(item.rating, 5)
+          item.clientNote = hit.note || undefined
+          matched++
+        }
+      }
+      setItems([...ref.current])
+      setFilter('pick')
+      useEditor.getState().notify({
+        kind: 'info',
+        message: `Đã khớp ${matched}/${map.size} file gốc (RAW/JPG) khách chốt & gắn cờ Chọn (✓). Di chuột vào ảnh để xem ghi chú khách!`,
+      })
+    } catch {
+      useEditor.getState().notify({ kind: 'error', message: 'Không đọc được tệp danh sách khách chốt.' })
+    }
   }
 
   const visibleItems = useMemo(() => {
@@ -493,7 +580,7 @@ export function Library() {
             key={item.id}
             disabled={busy}
             className={`film-item${selected === item.id ? ' active' : ''}${item.flag === 'reject' ? ' film-item--reject' : ''}`}
-            title={`${item.file.name}${item.rating ? ` · ${item.rating}★` : ''}${item.cull ? ` · Nét ${item.cull.sharpness}/100${item.cull.issues.length ? ` (${item.cull.issues.join(', ')})` : ' (Đạt)'}` : ''}`}
+            title={`${item.file.name}${item.rating ? ` · ${item.rating}★` : ''}${item.cull ? ` · Điểm ${item.cull.overallScore}/100 · Nét ${item.cull.sharpness}/100${item.cull.sceneGroup ? ` · Cụm #${item.cull.sceneGroup}` : ''}${item.cull.issues.length ? ` (${item.cull.issues.join(', ')})` : ' (Đạt)'}` : ''}${item.clientNote ? ` · Ghi chú khách: ${item.clientNote}` : ''}`}
             onClick={() => void select(item)}
           >
             <img src={item.url} alt={item.file.name} />
@@ -502,9 +589,13 @@ export function Library() {
                 {item.flag === 'pick' ? '✓' : '✕'}
               </span>
             )}
-            {item.cull && item.cull.issues.length > 0 && (
+            {item.clientNote ? (
+              <span className="film-issue" style={{ background: '#7c3aed' }} title={item.clientNote}>
+                ✎ {item.clientNote.slice(0, 14)}
+              </span>
+            ) : item.cull && item.cull.issues.length > 0 ? (
               <span className="film-issue">{item.cull.issues[0]}</span>
-            )}
+            ) : null}
             {item.rating > 0 && <span className="film-stars">{'★'.repeat(item.rating)}</span>}
           </button>
         ))}
@@ -567,10 +658,37 @@ export function Library() {
               className="btn"
               disabled={busy || !items.length}
               onClick={() => void runAutoCull()}
-              title="AI tự động quét độ nét, phát hiện nhắm mắt (468 điểm) & cháy sáng cho toàn bộ thư viện"
+              title="AI tự động quét độ nét, nhắm mắt, biểu cảm, gom cụm ảnh trùng góc & chọn tấm đẹp nhất từng cụm"
             >
-              AI Lọc lỗi
+              AI Lọc & Gom cụm
             </button>
+            <button
+              className="btn"
+              disabled={busy || !visibleItems.length}
+              onClick={() => void exportClientGallery()}
+              title="Xuất 1 file Album HTML (có watermark mờ) gửi Zalo cho khách chọn ảnh & ghi chú trực tiếp trên điện thoại"
+            >
+              Album khách chọn
+            </button>
+            <button
+              className="btn"
+              disabled={busy || !items.length}
+              onClick={() => clientSelectInputRef.current?.click()}
+              title="Nhập tệp .ictc-select.json (hoặc danh sách .txt) khách gửi về để tự khớp file gốc RAW/JPG & hiện ghi chú"
+            >
+              Nhập khách chốt
+            </button>
+            <input
+              ref={clientSelectInputRef}
+              type="file"
+              hidden
+              accept=".json,.txt"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void importClientSelection(f)
+                e.target.value = ''
+              }}
+            />
             <button
               className="btn"
               disabled={busy || !visibleItems.length}

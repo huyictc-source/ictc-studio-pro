@@ -8,6 +8,8 @@ import { DEFAULT_FACE_BEAUTY } from '../src/lib/faceAi'
 import { effectiveFaceOptions } from '../src/lib/retouchLayer'
 import { analyzeImageDeep, srgbToLinear } from '../src/lib/deepImageAnalysis'
 import { encodeTiff16FromRgba8 } from '../src/lib/tiffEncode'
+import { groupBurstShots, hammingDistanceHex, type CullReport } from '../src/lib/autoCull'
+import { buildClientProofingHtml, parseClientSelection } from '../src/lib/clientGallery'
 
 async function solidBitmap(r: number, g: number, b: number, w = 64, h = 64): Promise<ImageBitmap> {
   const c = document.createElement('canvas')
@@ -124,5 +126,55 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
       expect(p.adjustments.exposure).toBeGreaterThanOrEqual(-0.2)
       expect(p.adjustments.exposure).toBeLessThanOrEqual(0.25)
     }
+  })
+
+  it('AI Culling burst grouping clusters near-duplicate dHash shots and crowns best score', () => {
+    expect(hammingDistanceHex('0000000000000000', '000000000000000f')).toBe(4)
+    const make = (dHash: string, overallScore: number): CullReport => ({
+      sharpness: overallScore,
+      highlightClip: 0,
+      shadowClip: 0,
+      faces: 1,
+      eyesClosed: false,
+      smileScore: 60,
+      overallScore,
+      dHash,
+      issues: [],
+      suggestedFlag: 'pick',
+      suggestedRating: 5,
+    })
+    const r1 = make('a1b2c3d4e5f60708', 68)
+    const r2 = make('a1b2c3d4e5f60709', 88) // 1 bit away -> same burst group, higher score
+    const r3 = make('ffffffff00000000', 80) // distinct scene
+    const res = groupBurstShots([r1, r2, r3])
+    expect(res.groupCount).toBe(2)
+    expect(res.duplicatesMarked).toBe(1)
+    expect(r2.isBestInGroup).toBe(true)
+    expect(r1.isBestInGroup).toBe(false)
+    expect(r1.suggestedFlag).toBe('none')
+    expect(r3.isBestInGroup).toBe(true)
+  })
+
+  it('Client Proofing Gallery exports valid HTML and parses JSON + Zalo selections for RAW/JPG matching', () => {
+    const html = buildClientProofingHtml(
+      [{ fileName: 'DSCF4253.CR3', stem: 'dscf4253', dataUrl: 'data:image/jpeg;base64,AA==' }],
+      'Album Cưới Test',
+    )
+    expect(html).toContain('Album Cưới Test')
+    expect(html).toContain('DSCF4253.CR3')
+
+    const jsonMap = parseClientSelection(
+      JSON.stringify({
+        format: 'ictc-client-selection',
+        version: 1,
+        albumTitle: 'Test',
+        exportedAt: '2026-12-26T00:00:00Z',
+        selected: [{ fileName: 'DSCF4253.JPG', stem: 'dscf4253', note: 'In phóng 60x90' }],
+      }),
+    )
+    expect(jsonMap.get('dscf4253')?.note).toBe('In phóng 60x90')
+
+    const zaloMap = parseClientSelection('1. IMG_9912.JPG — Ghi chú: Làm sáng mặt')
+    expect(zaloMap.get('img_9912')?.note).toBe('Làm sáng mặt')
   })
 })

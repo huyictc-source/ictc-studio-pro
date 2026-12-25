@@ -142,7 +142,7 @@ export function UpdateDialog({
 
         <div className="dialog__body ai-form">
           <div className="ai-path">
-            Phiên bản hiện tại: <strong>v{result?.currentVersion ?? '4.0.1'}</strong>
+            Phiên bản hiện tại: <strong>v{result?.currentVersion ?? '4.1.0'}</strong>
           </div>
 
           {checking && <p className="ai-note">Đang kiểm tra phiên bản mới nhất từ máy chủ ICTC…</p>}

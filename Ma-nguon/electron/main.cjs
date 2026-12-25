@@ -25,7 +25,7 @@ let activeAiProc = null
 let hotWatcher = null
 let hotFolderPath = null
 const hotSeen = new Set()
-const APP_VERSION = '4.0.0'
+const APP_VERSION = '4.0.1'
 const HOT_EXT = /\.(jpe?g|png|webp|heic|heif|cr2|cr3|nef|arw|dng|raf|orf|rw2|pef|srw)$/i
 
 function stopHotWatcher() {

@@ -1,6 +1,6 @@
 {
   "supabaseUrl": "",
   "supabaseAnonKey": "",
-  "requireActivation": false,
+  "requireActivation": true,
   "offlineGraceDays": 14
 }

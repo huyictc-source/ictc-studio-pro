@@ -22,8 +22,8 @@ const QUICK_WORKFLOWS = [
   },
   {
     icon: <IconSparkles size={18} />,
-    title: '381 Bộ Màu Studio Master v4 & 32 FX',
-    desc: '40 bộ Studio Master v4, AI Gợi ý Top 5 màu, Adaptive không ghi đè, 37 XMP & HaldCLUT.',
+    title: '1.593 Bộ Màu Studio Master v4 & 32 FX',
+    desc: '40 bộ Studio Master v4, 1.212 bộ Drive Pack đã chuẩn hóa, AI Gợi ý Top 5 & Adaptive.',
   },
 ]
 
@@ -61,7 +61,7 @@ export function Dropzone() {
       }}
     >
       <div className="dropzone__inner ictc-welcome">
-        <span className="ictc-welcome__pill">ICTC STUDIO PRO v4.0.0 · 381 BỘ MÀU STUDIO MASTER · AI AUTO MASTER · KHÔNG PHÁ HỦY</span>
+        <span className="ictc-welcome__pill">ICTC STUDIO PRO v4.0.1 · 1.593 BỘ MÀU STUDIO MASTER · AI AUTO MASTER · PRO LICENSE</span>
         <div className="dropzone__icon">
           <IconImage />
         </div>

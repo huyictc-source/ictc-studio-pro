@@ -1,4 +1,4 @@
-import { DEFAULT_ADJUSTMENTS, type Adjustments } from './adjustments'
+import { ADJUSTMENT_SPECS, DEFAULT_ADJUSTMENTS, type Adjustments } from './adjustments'
 import { defaultGrade, WHEEL_KEYS, type Curve, type Grade, type Wheels } from './grade'
 import { normaliseMixer, type Mixer } from './mixer'
 import {
@@ -11,6 +11,7 @@ import { LOOKS_LANDSCAPE_PRO } from './looksLandscapePro'
 import { LOOKS_FILM_ART } from './looksFilmArt'
 import { LOOKS_MASTER_V4 } from './looksMasterV4'
 import { LOOKS_USER_PACK } from './looksUserPack'
+import { LOOKS_DRIVE_PACK } from './looksDrivePack'
 
 export type Look = {
   id: string
@@ -1764,6 +1765,7 @@ export const LOOKS: Look[] = [
   ...LOOKS_PRO,
   ...LOOKS_LANDSCAPE_PRO,
   ...LOOKS_FILM_ART,
+  ...LOOKS_DRIVE_PACK,
 ]
 
 export interface BlendLookOptions {
@@ -1835,6 +1837,7 @@ export function blendLook(
     return { adjustments: baseAdj, grade: baseGrade }
   }
 
+  const specBounds = new Map(ADJUSTMENT_SPECS.map((s) => [s.key, s]))
   const lockRetouch = options.lockRetouch ?? Boolean(base)
   const a = { ...baseAdj }
   for (const k of Object.keys(a) as (keyof Adjustments)[]) {
@@ -1843,7 +1846,9 @@ export function blendLook(
     if (lockRetouch && RETOUCH_KEYS.has(k)) continue
     const delta = (look.adjustments[k] - DEFAULT_ADJUSTMENTS[k]) * t
     if (delta === 0) continue
-    a[k] = base ? baseAdj[k] + delta : DEFAULT_ADJUSTMENTS[k] + delta
+    const rawVal = base ? baseAdj[k] + delta : DEFAULT_ADJUSTMENTS[k] + delta
+    const sp = specBounds.get(k)
+    a[k] = sp ? Math.max(sp.min, Math.min(sp.max, rawVal)) : rawVal
   }
 
   const g = baseGrade

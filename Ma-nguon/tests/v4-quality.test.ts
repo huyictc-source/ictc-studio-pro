@@ -56,6 +56,17 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
     expect(res.adjustments.skinSmooth).toBe(12)
   })
 
+  it('blendLook clamps slider outputs within ADJUSTMENT_SPECS min/max bounds', () => {
+    const base = {
+      adjustments: { ...DEFAULT_ADJUSTMENTS, exposure: 4.95, contrast: 98, highlights: -95 },
+      grade: defaultGrade(),
+    }
+    const res = blendLook(LOOKS_MASTER_V4[11], 150, base)
+    expect(res.adjustments.exposure).toBeLessThanOrEqual(5)
+    expect(res.adjustments.contrast).toBeLessThanOrEqual(100)
+    expect(res.adjustments.highlights).toBeGreaterThanOrEqual(-100)
+  })
+
   it('non-destructive Edit.faceRetouch participates in sameEdit & enforces identity-guard/gentle-mode ceilings', () => {
     const e1 = freshEdit(1000, 800)
     const e2 = freshEdit(1000, 800)

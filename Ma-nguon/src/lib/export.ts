@@ -90,10 +90,14 @@ export async function renderToBlob(
 
   // Always render in the working space, so the export runs the exact same shader
   // maths as the preview — including any non-destructive AI face retouch layer.
-  // For >16MP exports, render in overlapping RGBA16F tiles so half-float precision
-  // is preserved without exhausting GPU VRAM.
+  // For >16MP exports without full-frame UV effects (vignette / power window),
+  // render in overlapping RGBA16F tiles so half-float precision is preserved
+  // without VRAM exhaustion or tile-border seams.
   const resolved = await resolveRetouchedBitmap(bitmap, effectiveEdit.faceRetouch)
-  const useTiled16F = width * height > 16_000_000
+  const hasFullFrameUvEffect =
+    Math.abs(effectiveEdit.adjustments.vignette) > 1e-4 ||
+    effectiveEdit.grade.secondaries.some((s) => s.enabled && s.window.shape !== 'none')
+  const useTiled16F = width * height > 16_000_000 && !hasFullFrameUvEffect
   const renderer = new Renderer(canvas, workingSpace())
   try {
     let renderedCanvas: HTMLCanvasElement | OffscreenCanvas = canvas

@@ -55,7 +55,7 @@ a:focus-visible {
 }
 
 .workspace {
-  grid-template-columns: 242px minmax(240px, 1fr) var(--panel-width) var(--rail-width);
+  grid-template-columns: 266px minmax(240px, 1fr) var(--panel-width) var(--rail-width);
 }
 .workspace--no-looks {
   grid-template-columns: minmax(240px, 1fr) var(--panel-width) var(--rail-width);
@@ -224,28 +224,90 @@ a:focus-visible {
   outline: none;
   border-color: var(--accent);
 }
+.looks-count {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  padding: 1px 6px;
+  border-radius: 99px;
+}
+.looks-smart-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  margin-bottom: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.looks-smart-bar__ai {
+  width: 100%;
+  height: 28px;
+  font-size: 11px;
+  letter-spacing: 0.2px;
+}
+.looks-smart-bar__row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.looks-smart-bar__row .btn {
+  height: 24px;
+  padding: 0 4px;
+  font-size: 9.8px;
+}
+.looks-restore-btn {
+  width: 100%;
+  height: 23px;
+  border-radius: 5px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+.looks-restore-btn:hover {
+  color: var(--text);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
 .family-list {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   flex-wrap: wrap;
+  max-height: 126px;
+  overflow-y: auto;
+  padding: 6px;
   margin-bottom: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  scrollbar-width: thin;
 }
 .family-list button {
-  font-size: 10px;
-  padding: 4px 7px;
+  font-size: 10.2px;
+  height: 24px;
+  padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 99px;
   color: var(--text-muted);
   background: var(--surface-elevated);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
 .family-list button:hover {
   border-color: var(--border-strong);
   color: var(--text);
+  background: var(--surface-hover);
 }
 .family-list button.selected {
   color: #ffffff;
   background: var(--accent);
   border-color: var(--accent);
+  font-weight: 600;
 }
 .look-strength {
   padding: 0 0 10px;
@@ -284,20 +346,21 @@ a:focus-visible {
   cursor: default;
 }
 .look-photo {
-  height: 68px;
+  height: 76px;
   background-size: cover;
   background-position: center;
   border-radius: var(--radius);
   position: relative;
   overflow: hidden;
   border: 1.5px solid var(--border);
-  transition: border-color 0.12s;
+  transition: border-color 0.12s, transform 0.12s;
 }
 .look-card:hover .look-photo {
   border-color: var(--border-strong);
 }
 .look-card.active .look-photo {
   border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .look-photo span {
   position: absolute;
@@ -308,6 +371,33 @@ a:focus-visible {
   border-radius: 3px;
   font-size: 9px;
   color: #fff;
+}
+.look-remove {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 19px;
+  height: 19px;
+  border-radius: 4px;
+  background: rgba(11, 12, 15, 0.84);
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s, color 0.12s;
+}
+.look-card:hover .look-remove,
+.look-remove:focus-visible {
+  opacity: 1;
+}
+.look-remove:hover {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #ef4444;
 }
 .look-fav {
   position: absolute;
@@ -336,14 +426,20 @@ a:focus-visible {
 .look-card strong {
   font-size: 11px;
   display: block;
-  margin: 4px 0 1px;
+  margin: 5px 0 1px;
   font-weight: 500;
   color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .look-card small {
   display: block;
   color: var(--text-faint);
   font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .looks-empty {
   font-size: 11px;

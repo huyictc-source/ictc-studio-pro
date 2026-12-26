@@ -22,8 +22,8 @@ const QUICK_WORKFLOWS = [
   },
   {
     icon: <IconSparkles size={18} />,
-    title: '1.593 Bộ Màu Studio Master v4 & 32 FX',
-    desc: '40 bộ Studio Master v4, 1.212 bộ Drive Pack đã chuẩn hóa, AI Gợi ý Top 5 & Adaptive.',
+    title: '579 Bộ Màu Tuyển Lọc Chuẩn Studio & 32 FX',
+    desc: 'Đã lọc bỏ 1.014 màu trùng/xấu/Duotone; 40 Studio Master v4, AI Gợi ý Top 5 & bấm × loại bỏ nhanh.',
   },
 ]
 
@@ -61,7 +61,7 @@ export function Dropzone() {
       }}
     >
       <div className="dropzone__inner ictc-welcome">
-        <span className="ictc-welcome__pill">ICTC STUDIO PRO v4.2.0 · BÀN MIDI · PHIM ÂM BẢN · GHÉP HDR · LIGHTROOM .LRCAT & .XMP</span>
+        <span className="ictc-welcome__pill">ICTC STUDIO PRO v4.2.1 · 579 BỘ MÀU TUYỂN LỌC · GIAO DIỆN CÂN CHỈNH · MIDI & HDR</span>
         <div className="dropzone__icon">
           <IconImage />
         </div>

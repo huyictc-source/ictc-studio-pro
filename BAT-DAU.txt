@@ -1,8 +1,8 @@
-ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v4.2.0 (BÀN MIDI · PHIM ÂM BẢN · GHÉP HDR · LIGHTROOM .LRCAT & .XMP)
+ICTC STUDIO PRO — WINDOWS x64 · PHIÊN BẢN v4.2.1 (579 BỘ MÀU TUYỂN LỌC · BẤM × LOẠI BỎ MÀU XẤU · GIAO DIỆN CÂN CHỈNH)
 KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN QUYỀN CẤP ĐỘ 2
 
 1. FILE CÀI ĐẶT CHUẨN WINDOWS x64 (SemVer + Arch):
-   Bo-cai-dat\ICTC-Studio-Pro-4.2.0-win-x64-Setup.exe
+   Bo-cai-dat\ICTC-Studio-Pro-4.2.1-win-x64-Setup.exe
 
 2. BẢN CHẠY NGAY (PORTABLE, KHÔNG CẦN CÀI):
    Chuong-trinh\ICTC-Studio-Pro.exe
@@ -13,7 +13,11 @@ KHÔNG CẦN TÀI KHOẢN · 100% XỬ LÝ ẢNH TẠI MÁY · QUẢN LÝ BẢN 
    - Bản quyền & giấy phép mã nguồn mở: COPYRIGHT-AND-LICENSES.md
    - Mã kiểm tra toàn vẹn tệp cài đặt: Bo-cai-dat\SHA256SUMS.txt
 
-KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v4.2.0 (GÓI A + GÓI B — TINH HOA STUDIO CHUYÊN NGHIỆP):
+KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v4.2.1 (TINH GỌN KHO MÀU & CÂN CHỈNH GIAO DIỆN):
+- LOẠI BỎ 1.014 PRESET TRÙNG / XẤU / KHÔNG PHÙ HỢP: Xóa sạch toàn bộ 165 màu Duotone/Neon, 189 màu không tác dụng, 121 màu đường cong bệt xám, 200+ màu lệch sáng/tương phản cực đoan và các màu trùng công thức — giữ lại 579 bộ màu tinh gọn, sắc nét, nhẹ và nhanh hơn ~700 KB JS.
+- CLICK CHUỘT LOẠI BỎ PRESET KHÔNG ĐẸP (× / CHUỘT PHẢI): Bấm nút × góc trái thẻ màu hoặc click chuột phải để ẩn ngay preset không ưng ý (lưu vĩnh viễn theo máy), kèm nút "Khôi phục màu đã loại bỏ" 1 chạm.
+- CÂN CHỈNH GIAO DIỆN & THẺ GỢI Ý: Mở rộng cột màu 266px, gom khối AI Gợi ý Top 5 + nút Thích ứng / Chỉ màu / Khóa WB gọn gàng, bo tròn thẻ thể loại cuộn mượt không đẩy mất lưới màu.
+- KHO TÀI NGUYÊN & TÍNH NĂNG PRO BẢN v4.2.0 (GÓI A + GÓI B — TINH HOA STUDIO CHUYÊN NGHIỆP):
 - BÀN CHỈNH MÀU VẬT LÝ MIDI (WEB MIDI API + HỌC NÚM): Kết nối trực tiếp bàn chỉnh màu USB MIDI (Behringer X-Touch Mini, Loupedeck, Korg, Akai) để xoay núm chỉnh Phơi sáng, Tương phản, Nhiệt màu, Vùng sáng/tối, Mịn da cực nhanh.
 - NEGATIVE FILM LAB (TRÁNG & ĐẢO MÀU PHIM ÂM BẢN 35MM/120MM): Chấm mẫu viền phim cam tự động hoặc thủ công, đảo mật độ quang học log tuyến tính, 4 hồ sơ máy tráng (Fuji Frontier, Noritsu, CineStill 800T, Ilford HP5 B&W).
 - GHÉP ẢNH HDR (MERTENS EXPOSURE FUSION): Ghép 2–5 ảnh chụp lệch sáng (-2 / 0 / +2 EV) ngay trong Thư viện thành 1 ảnh HDR tự nhiên không viền giả.

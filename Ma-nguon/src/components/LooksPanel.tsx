@@ -33,17 +33,26 @@ function loadRecent(): string[] {
 }
 
 const FAVORITES_KEY = 'sac-favorite-looks-v1'
+const HIDDEN_KEY = 'sac-hidden-looks-v1'
 const THUMB_EDGE = 180
 const PAGE_SIZE = 60
 
-function loadFavorites(): string[] {
+function loadIdList(key: string): string[] {
   try {
-    const raw = localStorage.getItem(FAVORITES_KEY)
+    const raw = localStorage.getItem(key)
     const parsed = raw ? JSON.parse(raw) : []
     return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
   } catch {
     return []
   }
+}
+
+function loadFavorites(): string[] {
+  return loadIdList(FAVORITES_KEY)
+}
+
+function loadHidden(): string[] {
+  return loadIdList(HIDDEN_KEY)
 }
 
 async function canvasToBlob(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<Blob> {
@@ -65,6 +74,7 @@ export function LooksPanel() {
   const [family, setFamily] = useState('Tất cả')
   const [query, setQuery] = useState('')
   const [favorites, setFavorites] = useState<string[]>(loadFavorites)
+  const [hiddenIds, setHiddenIds] = useState<string[]>(loadHidden)
   const [recentIds, setRecentIds] = useState<string[]>(loadRecent)
   const [top5Ids, setTop5Ids] = useState<string[]>([])
   const [recommending, setRecommending] = useState(false)
@@ -81,7 +91,10 @@ export function LooksPanel() {
   /** Preserves the user's pre-preset edit so switching A -> B -> A or dragging to 0% restores exact base. */
   const baseEditRef = useRef<{ adjustments: ReturnType<typeof useEditor.getState>['edit']['adjustments']; grade: ReturnType<typeof useEditor.getState>['edit']['grade'] } | null>(null)
 
-  const allLooks = useMemo(() => [...LOOKS, ...userLooks], [userLooks])
+  const allLooks = useMemo(
+    () => [...LOOKS, ...userLooks].filter((l) => l.id === 'neutral' || !hiddenIds.includes(l.id)),
+    [userLooks, hiddenIds],
+  )
 
   const families = useMemo(
     () => [
@@ -90,9 +103,9 @@ export function LooksPanel() {
       'Yêu thích',
       ...(recentIds.length ? ['Gần đây'] : []),
       'Của tôi',
-      ...new Set(LOOKS.map((p) => p.family)),
+      ...new Set(allLooks.filter((p) => p.family !== 'Của tôi').map((p) => p.family)),
     ],
-    [top5Ids.length, recentIds.length],
+    [top5Ids.length, recentIds.length, allLooks],
   )
 
   const visibleLooks = useMemo(() => {
@@ -342,73 +355,118 @@ export function LooksPanel() {
     saveUserLooks(next)
   }
 
+  const hidePreset = (look: Look, event: React.MouseEvent) => {
+    event.stopPropagation()
+    event.preventDefault()
+    if (look.id === 'neutral') return
+    if (look.family === 'Của tôi') {
+      deleteUserLook(look.id, event)
+      return
+    }
+    setHiddenIds((prev) => {
+      if (prev.includes(look.id)) return prev
+      const next = [...prev, look.id]
+      try {
+        localStorage.setItem(HIDDEN_KEY, JSON.stringify(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+    if (selected === look.id) setSelected('neutral')
+    useEditor.getState().notify({
+      kind: 'info',
+      message: `Đã loại bỏ bộ màu "${look.name}" khỏi danh sách. Bạn có thể bấm "Khôi phục đã ẩn" bất cứ lúc nào.`,
+    })
+  }
+
+  const restoreHiddenPresets = () => {
+    setHiddenIds([])
+    try {
+      localStorage.removeItem(HIDDEN_KEY)
+    } catch {
+      /* ignore */
+    }
+    useEditor.getState().notify({ kind: 'info', message: 'Đã khôi phục toàn bộ các bộ màu đã loại bỏ.' })
+  }
+
   return (
     <aside className="looks-panel">
       <div className="looks-head">
-        <span className="eyebrow">ICTC / PRO COLOR LIBRARY</span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+          <span className="eyebrow">ICTC / STUDIO COLOR</span>
+          <span className="looks-count">{allLooks.length} màu</span>
+        </div>
         <h2>Kho Bộ Màu Pro</h2>
-        <p>{allLooks.length} bộ màu · {families.length - 3} thể loại · Phím [ / ] duyệt nhanh.</p>
+        <p>Phím <b>[ / ]</b> duyệt nhanh · Bấm <b>×</b> hoặc chuột phải để loại bỏ màu không đẹp.</p>
       </div>
 
       <div className="looks-search">
         <input
           type="search"
           className="input looks-search__input"
-          placeholder="Tìm màu (VIP, Cổ điển, Du lịch, Trong trẻo…)"
+          placeholder="Tìm bộ màu (DSLR, Cưới, Trong trẻo, Film…)"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Tìm bộ màu"
         />
       </div>
 
-      <div style={{ display: 'flex', gap: 4, marginBottom: 6, flexWrap: 'wrap' }}>
+      <div className="looks-smart-bar">
         <button
           type="button"
-          className="btn btn--active"
-          style={{ height: 24, padding: '0 8px', fontSize: 10, width: '100%' }}
+          className="btn btn--primary looks-smart-bar__ai"
           disabled={!image || recommending}
           onClick={() => void runRecommendTop5()}
           title="Phân tích ánh sáng, màu sắc & khuôn mặt thực tế để gợi ý Top 5 bộ màu Studio Master phù hợp nhất"
         >
-          {recommending ? 'Đang phân tích Top 5…' : '✦ AI Gợi ý Top 5 màu hợp ảnh này'}
+          {recommending ? 'Đang phân tích ảnh…' : '✦ AI Gợi ý Top 5 màu hợp ảnh'}
         </button>
-        <button
-          type="button"
-          className={`btn${adaptive ? ' btn--active' : ''}`}
-          style={{ height: 24, padding: '0 8px', fontSize: 10, flex: 1 }}
-          onClick={() => setAdaptive((v) => !v)}
-          title="Chế độ AI Adaptive: tự bù sáng & cân bằng trắng theo bộ phân tích tuyến tính dùng chung (trả đúng nền ở 0%)"
-        >
-          {adaptive ? '✓ AI Thích ứng' : 'AI Thích ứng'}
-        </button>
-        <button
-          type="button"
-          className={`btn${colorOnly ? ' btn--active' : ''}`}
-          style={{ height: 24, padding: '0 8px', fontSize: 10 }}
-          onClick={() => setColorOnly((v) => !v)}
-          title="Chỉ áp màu sắc, giữ nguyên ánh sáng (Phơi sáng/Highlights/Shadows) bạn đã chỉnh"
-        >
-          {colorOnly ? '✓ Chỉ màu' : 'Chỉ màu'}
-        </button>
-        <button
-          type="button"
-          className={`btn${lockWb ? ' btn--active' : ''}`}
-          style={{ height: 24, padding: '0 8px', fontSize: 10 }}
-          onClick={() => setLockWb((v) => !v)}
-          title="Khóa Cân bằng trắng hiện tại khi đổi bộ màu"
-        >
-          {lockWb ? '✓ Khóa WB' : 'Khóa WB'}
-        </button>
-        <button
-          type="button"
-          className="btn"
-          style={{ height: 24, padding: '0 8px', fontSize: 10 }}
-          disabled={!image}
-          onClick={saveCurrentAsUserLook}
-          title="Lưu toàn bộ thông số hiện tại thành Bộ màu cá nhân"
-        >
-          + Lưu
-        </button>
+        <div className="looks-smart-bar__row">
+          <button
+            type="button"
+            className={`btn${adaptive ? ' btn--active' : ''}`}
+            onClick={() => setAdaptive((v) => !v)}
+            title="Chế độ AI Adaptive: tự bù sáng & cân bằng trắng theo bộ phân tích tuyến tính (0% trả đúng nền)"
+          >
+            {adaptive ? '✓ Thích ứng' : 'Thích ứng'}
+          </button>
+          <button
+            type="button"
+            className={`btn${colorOnly ? ' btn--active' : ''}`}
+            onClick={() => setColorOnly((v) => !v)}
+            title="Chỉ áp màu sắc, giữ nguyên ánh sáng bạn đã chỉnh"
+          >
+            {colorOnly ? '✓ Chỉ màu' : 'Chỉ màu'}
+          </button>
+          <button
+            type="button"
+            className={`btn${lockWb ? ' btn--active' : ''}`}
+            onClick={() => setLockWb((v) => !v)}
+            title="Khóa Cân bằng trắng hiện tại khi đổi bộ màu"
+          >
+            {lockWb ? '✓ Khóa WB' : 'Khóa WB'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!image}
+            onClick={saveCurrentAsUserLook}
+            title="Lưu toàn bộ thông số hiện tại thành Bộ màu cá nhân"
+          >
+            + Lưu
+          </button>
+        </div>
+        {hiddenIds.length > 0 && (
+          <button
+            type="button"
+            className="looks-restore-btn"
+            onClick={restoreHiddenPresets}
+            title="Hiện lại tất cả các bộ màu bạn đã bấm loại bỏ"
+          >
+            ↺ Khôi phục {hiddenIds.length} màu đã loại bỏ
+          </button>
+        )}
       </div>
 
       <div className="family-list">
@@ -527,8 +585,9 @@ export function LooksPanel() {
                   tabIndex={image ? 0 : -1}
                   aria-disabled={!image}
                   className={`look-card ${selected === l.id ? 'active' : ''}${!image ? ' look-card--disabled' : ''}`}
-                  title={l.description}
+                  title={`${l.description} (Chuột phải hoặc bấm × để loại bỏ)`}
                   onClick={() => image && apply(l.id)}
+                  onContextMenu={(e) => hidePreset(l, e)}
                   onKeyDown={(e) => {
                     if (image && (e.key === 'Enter' || e.key === ' ')) {
                       e.preventDefault()
@@ -545,15 +604,28 @@ export function LooksPanel() {
                   >
                     <span>{l.id === 'neutral' ? '00' : String(idx).padStart(2, '0')}</span>
                     {l.id !== 'neutral' && (
-                      <button
-                        type="button"
-                        className={`look-fav${isFav ? ' look-fav--on' : ''}`}
-                        title={isUser ? 'Xóa bộ màu cá nhân' : isFav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
-                        aria-label={isUser ? `Xóa ${l.name}` : isFav ? `Bỏ yêu thích ${l.name}` : `Yêu thích ${l.name}`}
-                        onClick={(e) => (isUser ? deleteUserLook(l.id, e) : toggleFavorite(l.id, e))}
-                      >
-                        {isUser ? '×' : isFav ? '★' : '☆'}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="look-remove"
+                          title={isUser ? 'Xóa bộ màu cá nhân' : 'Loại bỏ bộ màu không đẹp này khỏi danh sách'}
+                          aria-label={`Loại bỏ ${l.name}`}
+                          onClick={(e) => hidePreset(l, e)}
+                        >
+                          ×
+                        </button>
+                        {!isUser && (
+                          <button
+                            type="button"
+                            className={`look-fav${isFav ? ' look-fav--on' : ''}`}
+                            title={isFav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
+                            aria-label={isFav ? `Bỏ yêu thích ${l.name}` : `Yêu thích ${l.name}`}
+                            onClick={(e) => toggleFavorite(l.id, e)}
+                          >
+                            {isFav ? '★' : '☆'}
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                   <strong>{l.name}</strong>

@@ -73,6 +73,23 @@ export interface UpdateProgress {
   total: number
 }
 
+export interface LrcatEntry {
+  stem: string
+  fileName: string
+  rating: number
+  flag: 'pick' | 'reject' | 'none'
+  colorLabel: string
+}
+
+export interface LrcatImportResult {
+  ok: boolean
+  canceled?: boolean
+  catalogName?: string
+  total?: number
+  entries?: LrcatEntry[]
+  error?: string
+}
+
 export interface SacDesktopBridge {
   getAiStatus: () => Promise<AiStatus>
   runAiUpscale: (payload: AiUpscaleRequest) => Promise<{ bytes: Uint8Array }>
@@ -87,6 +104,7 @@ export interface SacDesktopBridge {
   startHotFolder: () => Promise<{ active: boolean; folder: string | null }>
   stopHotFolder: () => Promise<{ active: boolean; folder: string | null }>
   onHotFolderFile: (listener: (data: { name: string; bytes: Uint8Array }) => void) => () => void
+  importLightroomCatalog: () => Promise<LrcatImportResult>
   checkForUpdates: () => Promise<UpdateCheckResult>
   downloadAndInstallUpdate: (payload: UpdateDownloadRequest) => Promise<{ ok: boolean; filePath: string }>
   openReleasesPage: (url?: string) => Promise<boolean>

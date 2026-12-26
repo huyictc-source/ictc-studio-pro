@@ -22,6 +22,8 @@ import { LicenseDialog } from './components/LicenseDialog'
 import { UpdateDialog } from './components/UpdateDialog'
 import { AiScanOverlay } from './components/AiScanOverlay'
 import { SharpQualityDialog } from './components/SharpQualityDialog'
+import { NegativeLabDialog } from './components/NegativeLabDialog'
+import { MidiDialog } from './components/MidiDialog'
 import { TopBar } from './components/TopBar'
 import type { LicenseStatus, UpdateCheckResult } from './types/desktop'
 import {
@@ -71,6 +73,8 @@ export default function App() {
   const [faceAiOpen, setFaceAiOpen] = useState(false)
   const [aiScanOpen, setAiScanOpen] = useState(false)
   const [sharpOpen, setSharpOpen] = useState(false)
+  const [negLabOpen, setNegLabOpen] = useState(false)
+  const [midiOpen, setMidiOpen] = useState(false)
   const [retouchOpen, setRetouchOpen] = useState(false)
   const [licenseOpen, setLicenseOpen] = useState(false)
   const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null)
@@ -234,6 +238,8 @@ export default function App() {
             onOpenSharpQuality={() => setSharpOpen(true)}
             onOpenTemplates={() => setTplOpen(true)}
             onOpenRetouch={() => setRetouchOpen(true)}
+            onOpenNegativeLab={() => setNegLabOpen(true)}
+            onOpenMidi={() => setMidiOpen(true)}
           />
           {image ? (
             <CanvasView
@@ -250,7 +256,7 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v4.1.0</span>
+              <span>ICTC Studio Pro v4.2.0</span>
               {image.isRaw && (
                 <span style={{ color: '#93c5fd', fontWeight: 600 }} title="Đang giải mã từ ảnh xem trước JPEG nhúng trong tệp RAW">
                   RAW · Xem nhanh JPEG nhúng
@@ -394,6 +400,8 @@ export default function App() {
           onOpenVulkanAi={() => setAiOpen(true)}
         />
       )}
+      {negLabOpen && <NegativeLabDialog onClose={() => setNegLabOpen(false)} />}
+      {midiOpen && <MidiDialog onClose={() => setMidiOpen(false)} />}
       {retouchOpen && <RetouchDialog onClose={() => setRetouchOpen(false)} />}
       {(licenseOpen || licenseStatus?.locked) && (
         <LicenseDialog

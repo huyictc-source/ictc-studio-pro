@@ -65,6 +65,64 @@ export function SecondaryPanel() {
     endEdit()
   }
 
+  /** 1-click Smart Quick Masks (RapidRAW / CalibRaw-style non-destructive WebGL2 masks). */
+  const addSmartMask = (kind: 'sky' | 'skin' | 'subject' | 'bg_darken') => {
+    if (full) return
+    const cur = useEditor.getState().edit
+    const id = `m_${kind}_${Date.now().toString(36)}`
+    const base = {
+      id,
+      enabled: true,
+      invert: kind === 'bg_darken',
+      qualifier: {
+        enabled: kind === 'sky' || kind === 'skin',
+        hue:
+          kind === 'sky'
+            ? { centre: 0.58, range: 0.14, softness: 0.08 }
+            : kind === 'skin'
+              ? { centre: 0.055, range: 0.075, softness: 0.05 }
+              : { centre: 0, range: 0.5, softness: 0.1 },
+        saturation:
+          kind === 'sky'
+            ? { low: 0.12, high: 1, softness: 0.1 }
+            : kind === 'skin'
+              ? { low: 0.12, high: 0.65, softness: 0.1 }
+              : { low: 0, high: 1, softness: 0.1 },
+        luminance:
+          kind === 'sky'
+            ? { low: 0.35, high: 1, softness: 0.15 }
+            : kind === 'skin'
+              ? { low: 0.18, high: 0.92, softness: 0.12 }
+              : { low: 0, high: 1, softness: 0.1 },
+      },
+      window:
+        kind === 'sky'
+          ? { shape: 'rectangle' as WindowShape, cx: 0.5, cy: 0.24, halfWidth: 0.95, halfHeight: 0.3, angle: 0, feather: 0.45 }
+          : kind === 'subject' || kind === 'bg_darken'
+            ? { shape: 'ellipse' as WindowShape, cx: 0.5, cy: 0.52, halfWidth: 0.34, halfHeight: 0.42, angle: 0, feather: 0.55 }
+            : { shape: 'none' as WindowShape, cx: 0.5, cy: 0.5, halfWidth: 0.3, halfHeight: 0.3, angle: 0, feather: 0.3 },
+      correction:
+        kind === 'sky'
+          ? { ...DEFAULT_CORRECTION, exposure: -0.35, contrast: 14, saturation: 12 }
+          : kind === 'skin'
+            ? { ...DEFAULT_CORRECTION, exposure: 0.18, temperature: 4, saturation: -6 }
+            : kind === 'subject'
+              ? { ...DEFAULT_CORRECTION, exposure: 0.25, contrast: 8 }
+              : { ...DEFAULT_CORRECTION, exposure: -0.45, contrast: 6 },
+    }
+    const labels = {
+      sky: 'Mặt nạ nhanh: Bầu trời',
+      skin: 'Mặt nạ nhanh: Da mặt',
+      subject: 'Mặt nạ nhanh: Nổi chủ thể',
+      bg_darken: 'Mặt nạ nhanh: Dìm hậu cảnh',
+    }
+    useEditor.getState().commit(
+      { grade: { ...cur.grade, secondaries: [...cur.grade.secondaries, base] } },
+      { kind: 'text', text: labels[kind] },
+    )
+    setActiveSecondary(id)
+  }
+
   return (
     <>
       <section className="group">
@@ -78,6 +136,21 @@ export function SecondaryPanel() {
             aria-label={t.secondary.addHint}
           >
             <IconPlus size={14} />
+          </button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginBottom: 8 }}>
+          <button type="button" className="btn" style={{ height: 24, fontSize: 10.5 }} disabled={full} onClick={() => addSmartMask('sky')}>
+            + Mặt nạ Bầu trời
+          </button>
+          <button type="button" className="btn" style={{ height: 24, fontSize: 10.5 }} disabled={full} onClick={() => addSmartMask('skin')}>
+            + Mặt nạ Da mặt
+          </button>
+          <button type="button" className="btn" style={{ height: 24, fontSize: 10.5 }} disabled={full} onClick={() => addSmartMask('subject')}>
+            + Nổi Chủ thể
+          </button>
+          <button type="button" className="btn" style={{ height: 24, fontSize: 10.5 }} disabled={full} onClick={() => addSmartMask('bg_darken')}>
+            + Dìm Hậu cảnh
           </button>
         </div>
 

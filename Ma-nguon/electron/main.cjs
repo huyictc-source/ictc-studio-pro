@@ -6,6 +6,7 @@ const crypto = require('node:crypto')
 const { spawn } = require('node:child_process')
 const { createLicenseManager } = require('./license.cjs')
 const { createUpdater } = require('./updater.cjs')
+const { readLightroomCatalog } = require('./lrcatReader.cjs')
 
 const log = (message) => {
   try {
@@ -25,7 +26,7 @@ let activeAiProc = null
 let hotWatcher = null
 let hotFolderPath = null
 const hotSeen = new Set()
-const APP_VERSION = '4.1.0'
+const APP_VERSION = '4.2.0'
 const HOT_EXT = /\.(jpe?g|png|webp|heic|heif|cr2|cr3|nef|arw|dng|raf|orf|rw2|pef|srw)$/i
 
 function stopHotWatcher() {
@@ -91,6 +92,16 @@ function registerHotFolderIpc() {
   ipcMain.handle('ictc:hotfolder-stop', () => {
     stopHotWatcher()
     return { active: false, folder: null }
+  })
+
+  ipcMain.handle('ictc:lrcat-import', async () => {
+    const res = await dialog.showOpenDialog(win, {
+      title: 'Chọn tệp Catalog Lightroom Classic (.lrcat — Chỉ đọc, không sửa file gốc)',
+      filters: [{ name: 'Lightroom Catalog (*.lrcat)', extensions: ['lrcat'] }],
+      properties: ['openFile'],
+    })
+    if (res.canceled || !res.filePaths?.[0]) return { ok: false, canceled: true }
+    return readLightroomCatalog(res.filePaths[0])
   })
 }
 const licenseManager = createLicenseManager(app, APP_VERSION)
@@ -337,7 +348,7 @@ if (!locked) {
       minWidth: 1000,
       minHeight: 680,
       show: false,
-      title: 'ICTC Studio Pro v3.8.0',
+      title: `ICTC Studio Pro v${APP_VERSION}`,
       backgroundColor: '#0b0d12',
       icon: path.join(__dirname, '../icon.ico'),
       webPreferences: {

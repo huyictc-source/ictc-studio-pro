@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('sacDesktop', {
     ipcRenderer.on('ictc:hotfolder-file', handler)
     return () => ipcRenderer.removeListener('ictc:hotfolder-file', handler)
   },
+  // Lightroom Classic Catalog (.lrcat) Read-Only Importer
+  importLightroomCatalog: () => ipcRenderer.invoke('ictc:lrcat-import'),
   // GitHub Releases Auto-Updater
   checkForUpdates: () => ipcRenderer.invoke('ictc:update-check'),
   downloadAndInstallUpdate: (payload) => ipcRenderer.invoke('ictc:update-download', payload),

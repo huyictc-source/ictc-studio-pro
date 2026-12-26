@@ -13,6 +13,7 @@ import {
   type ProofingItem,
 } from '../lib/clientGallery'
 import { DEFAULT_FACE_BEAUTY, detectFaces, renderFaceBeauty } from '../lib/faceAi'
+import { mergeHdrExposureFusion } from '../lib/hdrMerge'
 import { zipFiles } from '../lib/zip'
 
 type FlagState = 'none' | 'pick' | 'reject'
@@ -415,6 +416,78 @@ export function Library() {
     }
   }
 
+  const runHdrMerge = async () => {
+    const targets = visibleItems.slice(0, 5)
+    if (locked.current || targets.length < 2) return
+    locked.current = true
+    setBusy(true)
+    save()
+    const bitmaps: ImageBitmap[] = []
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        setProgress(`Đang nạp ảnh HDR ${i + 1}/${targets.length}`)
+        const decoded = await decodeBlob(targets[i].file, targets[i].file.name)
+        bitmaps.push(decoded.bitmap)
+      }
+      setProgress(`Đang ghép HDR Exposure Fusion (${bitmaps.length} ảnh)…`)
+      const blob = await mergeHdrExposureFusion(bitmaps)
+      const hdrFile = new File([blob], `ICTC-HDR-${targets.length}shots.png`, { type: 'image/png' })
+      await useEditor.getState().openFile(hdrFile)
+      useEditor.getState().notify({
+        kind: 'info',
+        message: `Đã ghép HDR (Mertens Exposure Fusion) từ ${bitmaps.length} ảnh lệch sáng thành công!`,
+      })
+    } catch (err) {
+      useEditor.getState().notify({
+        kind: 'error',
+        message: err instanceof Error ? err.message : 'Ghép ảnh HDR thất bại.',
+      })
+    } finally {
+      bitmaps.forEach((b) => b.close())
+      setBusy(false)
+      setProgress('')
+      locked.current = false
+    }
+  }
+
+  const runImportLrcat = async () => {
+    const bridge = window.sacDesktop
+    if (!bridge?.importLightroomCatalog) {
+      useEditor.getState().notify({
+        kind: 'error',
+        message: 'Đọc Catalog Lightroom Classic (.lrcat) chỉ hoạt động trên ứng dụng Windows (.exe).',
+      })
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await bridge.importLightroomCatalog()
+      if (res.canceled) return
+      if (!res.ok || !res.entries) {
+        useEditor.getState().notify({ kind: 'error', message: res.error || 'Không đọc được catalog .lrcat.' })
+        return
+      }
+      const byStem = new Map(res.entries.map((e) => [e.stem, e]))
+      let matched = 0
+      for (const item of ref.current) {
+        const hit = byStem.get(fileStem(item.file.name))
+        if (hit) {
+          item.rating = hit.rating
+          item.flag = hit.flag
+          if (hit.colorLabel) item.clientNote = `LR: ${hit.colorLabel}`
+          matched++
+        }
+      }
+      setItems([...ref.current])
+      useEditor.getState().notify({
+        kind: 'info',
+        message: `Đã đọc chỉ-đọc "${res.catalogName}" (${res.total} ảnh trong Lightroom) — khớp ${matched}/${ref.current.length} ảnh đang mở (sao & cờ Chọn/Loại).`,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const visibleItems = useMemo(() => {
     return items.filter((item) => {
       if (filter === 'pick') return item.flag === 'pick'
@@ -696,6 +769,22 @@ export function Library() {
               title="Chạy AI 468 điểm làm đẹp tự động (xóa mụn, rãnh cười, sáng mắt, trắng răng) cho cả bộ ảnh đang lọc"
             >
               AI Làm đẹp cả bộ
+            </button>
+            <button
+              className="btn"
+              disabled={busy || visibleItems.length < 2}
+              onClick={() => void runHdrMerge()}
+              title="Ghép 2–5 ảnh chụp lệch sáng (-2/0/+2 EV) đang lọc thành 1 ảnh HDR dải động rộng (Mertens Exposure Fusion)"
+            >
+              Ghép HDR ({Math.min(5, visibleItems.length)})
+            </button>
+            <button
+              className="btn"
+              disabled={busy || !items.length}
+              onClick={() => void runImportLrcat()}
+              title="Đọc trực tiếp tệp Catalog Lightroom Classic (.lrcat — chỉ đọc, không sửa file gốc) để đồng bộ sao & cờ Chọn/Loại"
+            >
+              Nhập .lrcat
             </button>
             <button className="btn" disabled={busy || !image || visibleItems.length < 2} onClick={sync}>
               Đồng bộ màu

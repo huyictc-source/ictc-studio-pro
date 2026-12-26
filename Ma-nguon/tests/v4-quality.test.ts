@@ -10,6 +10,11 @@ import { analyzeImageDeep, srgbToLinear } from '../src/lib/deepImageAnalysis'
 import { encodeTiff16FromRgba8 } from '../src/lib/tiffEncode'
 import { groupBurstShots, hammingDistanceHex, type CullReport } from '../src/lib/autoCull'
 import { buildClientProofingHtml, parseClientSelection } from '../src/lib/clientGallery'
+import { midiValueToAdjustment } from '../src/lib/midiController'
+import { DEFAULT_NEGATIVE_LAB, renderNegativeInversion } from '../src/lib/negativeLab'
+import { mergeHdrExposureFusion } from '../src/lib/hdrMerge'
+import { serializeEditToXmp } from '../src/lib/xmpExport'
+import { parseXmpPreset } from '../src/lib/xmpImport'
 
 async function solidBitmap(r: number, g: number, b: number, w = 64, h = 64): Promise<ImageBitmap> {
   const c = document.createElement('canvas')
@@ -176,5 +181,62 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
 
     const zaloMap = parseClientSelection('1. IMG_9912.JPG — Ghi chú: Làm sáng mặt')
     expect(zaloMap.get('img_9912')?.note).toBe('Làm sáng mặt')
+  })
+
+  it('MIDI CC maps 0..127 cleanly onto adjustment slider bounds', () => {
+    expect(midiValueToAdjustment('exposure', 0)).toBe(-2.5)
+    expect(midiValueToAdjustment('exposure', 127)).toBe(2.5)
+    expect(midiValueToAdjustment('contrast', 64)).toBeGreaterThanOrEqual(-2)
+    expect(midiValueToAdjustment('contrast', 64)).toBeLessThanOrEqual(2)
+  })
+
+  it('Negative Film Lab inverts a C-41 color negative scan into positive values', () => {
+    const src = document.createElement('canvas')
+    src.width = 32
+    src.height = 16
+    const ctx = src.getContext('2d')!
+    // Left half: bright orange unexposed film base -> should invert to dark positive
+    ctx.fillStyle = 'rgb(235, 145, 95)'
+    ctx.fillRect(0, 0, 16, 16)
+    // Right half: dense negative highlight -> should invert to bright positive
+    ctx.fillStyle = 'rgb(40, 28, 22)'
+    ctx.fillRect(16, 0, 16, 16)
+
+    const out = document.createElement('canvas')
+    renderNegativeInversion(src, out, { ...DEFAULT_NEGATIVE_LAB, baseRgb: [235, 145, 95] })
+    const oCtx = out.getContext('2d')!
+    const leftLum = oCtx.getImageData(4, 8, 1, 1).data[0]
+    const rightLum = oCtx.getImageData(24, 8, 1, 1).data[0]
+    expect(rightLum).toBeGreaterThan(leftLum + 100)
+  })
+
+  it('HDR Exposure Fusion combines dark & bright bracketed exposures into a balanced PNG', async () => {
+    const dark = await solidBitmap(30, 30, 30, 32, 32)
+    const bright = await solidBitmap(225, 225, 225, 32, 32)
+    try {
+      const blob = await mergeHdrExposureFusion([dark, bright])
+      expect(blob.type).toBe('image/png')
+      expect(blob.size).toBeGreaterThan(60)
+    } finally {
+      dark.close()
+      bright.close()
+    }
+  })
+
+  it('Sidecar .xmp export round-trips cleanly through parseXmpPreset', () => {
+    const edit = freshEdit(100, 100)
+    edit.adjustments.exposure = 0.6
+    edit.adjustments.contrast = 20
+    edit.adjustments.temperature = 14
+    edit.grade.mixer!.orange.luminance = 18
+    edit.grade.wheels.gain = { x: 0.1, y: 0.05, master: 0 }
+
+    const xml = serializeEditToXmp(edit, 'Studio Test')
+    expect(xml).toContain('crs:Exposure2012="0.60"')
+    expect(xml).toContain('crs:LuminanceAdjustmentOrange="18"')
+
+    const parsed = parseXmpPreset(xml)
+    expect(parsed.count).toBeGreaterThan(10)
+    expect(parsed.grade.mixer?.orange.luminance).toBe(18)
   })
 })

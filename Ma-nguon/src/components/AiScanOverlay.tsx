@@ -7,12 +7,14 @@ import { workingSpace } from '../lib/colorSpace'
 import { resolveRetouchedBitmap, type FaceRetouchLayer } from '../lib/retouchLayer'
 import {
   AI_INTENSITY_SCALE,
-  runAiPixelScan,
   scaleProposal,
   type AiMasterIntensity,
-  type AiProposal,
-  type AiScanResult,
 } from '../lib/aiSmartScan'
+import {
+  runDeepAiReasoning,
+  type DeepProposal,
+  type DeepReasoningResult,
+} from '../lib/aiDeepEngine'
 import { IconCheck, IconClose, IconSparkles } from './icons'
 
 const PREVIEW_MAX_EDGE = 760
@@ -22,9 +24,9 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
   const currentEdit = useEditor((s) => s.edit)
   const [scanning, setScanning] = useState(true)
   const [stage, setStage] = useState(1)
-  const [stageText, setStageText] = useState('Khởi tạo bộ phân tích ảnh chuyên sâu AI…')
-  const [result, setResult] = useState<AiScanResult | null>(null)
-  const [selectedId, setSelectedId] = useState('ai_natural_premium')
+  const [stageText, setStageText] = useState('Khởi tạo lõi AI Suy Tính & Mô Phỏng GPU 5 giai đoạn…')
+  const [result, setResult] = useState<DeepReasoningResult | null>(null)
+  const [selectedId, setSelectedId] = useState('')
   const [intensity, setIntensity] = useState<AiMasterIntensity>('natural')
   const [applyFaceAi, setApplyFaceAi] = useState(true)
   const [preserveIdentity, setPreserveIdentity] = useState(true)
@@ -63,7 +65,7 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
         previewCanvasRef.current.getContext('2d')!.drawImage(scaledBmp, 0, 0)
       }
 
-      const scanRes = await runAiPixelScan(image.bitmap, (st, txt) => {
+      const scanRes = await runDeepAiReasoning(image.bitmap, (st, txt) => {
         if (!cancelled) {
           setStage(st)
           setStageText(txt)
@@ -71,7 +73,7 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
       })
       if (cancelled) return
       setResult(scanRes)
-      setSelectedId(scanRes.proposals[0].id)
+      setSelectedId(scanRes.proposals[0]?.id ?? '')
       setScanning(false)
     })()
 
@@ -82,7 +84,7 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
     }
   }, [image])
 
-  const selectedProposal: AiProposal | null =
+  const selectedProposal: DeepProposal | null =
     result?.proposals.find((p) => p.id === selectedId) ?? result?.proposals[0] ?? null
 
   const scaled = useMemo(
@@ -166,11 +168,11 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
           adjustments: { ...DEFAULT_ADJUSTMENTS, ...scaled.adjustments },
           faceRetouch: layer,
         },
-        { kind: 'text', text: `AI Auto Master: ${selectedProposal.title} (${AI_INTENSITY_SCALE[intensity].label})` },
+        { kind: 'text', text: `AI Deep Master: ${selectedProposal.title} (${AI_INTENSITY_SCALE[intensity].label})` },
       )
       useEditor.getState().notify({
         kind: 'info',
-        message: `Đã áp dụng không phá hủy "${selectedProposal.title}"${layer ? ` + AI 468 điểm (${result.telemetry.faceCount - lockedFaces.length}/${result.telemetry.faceCount} khuôn mặt)` : ''}. Bấm Ctrl+Z để hoàn tác 1 bước.`,
+        message: `Đã áp dụng không phá hủy "${selectedProposal.title}" (${selectedProposal.metrics.verifiedScore}/100đ kiểm chứng GPU). Bấm Ctrl+Z để hoàn tác 1 bước.`,
       })
       onClose()
     } finally {
@@ -190,12 +192,12 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
         className="dialog studio-modal ai-scan-modal"
         role="dialog"
         aria-modal="true"
-        aria-label="AI Phân Tích Chuyên Sâu & AI Auto Master v4.0"
+        aria-label="AI Suy Tính Chuyên Sâu & Kiểm Chứng GPU (Lightroom · Remini · VSCO)"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="dialog__head">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-            <IconSparkles size={16} /> AI Phân Tích Chuyên Sâu & Auto Master v4.0 (Không Phá Hủy · 100% Cục Bộ)
+            <IconSparkles size={16} /> AI Suy Tính Chuyên Sâu & Kiểm Chứng GPU 5 Vòng (Lightroom · Remini · VSCO)
           </span>
           <button
             type="button"
@@ -208,7 +210,7 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="dialog__body studio-modal__grid" style={{ gridTemplateColumns: '1.1fr 1.05fr' }}>
+        <div className="dialog__body studio-modal__grid" style={{ gridTemplateColumns: '1.08fr 1.12fr' }}>
           <div className="studio-modal__preview">
             <div className="ai-scan-stage">
               <canvas ref={previewCanvasRef} className="id-canvas" style={{ maxHeight: 430, display: 'block' }} />
@@ -227,12 +229,44 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                 <div className="ai-scan-badge-top">
                   {analysis.faceStatus === 'detected'
                     ? `✓ AI 468 điểm (${analysis.faces.length} mặt) · ${analysis.sceneLabel}`
-                    : analysis.faceStatus === 'error'
-                      ? `⚠ Lỗi mô hình khuôn mặt · ${analysis.sceneLabel}`
-                      : `✓ ${analysis.sceneLabel}`}
+                    : `✓ ${analysis.sceneLabel}${result?.spatial.brightBackgroundTrap ? ' · Đã chống bẫy nền sáng' : ''}`}
                 </div>
               )}
             </div>
+
+            {!scanning && selectedProposal && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 6,
+                  background: 'var(--bg)',
+                  border: '1px solid var(--border)',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, 1fr)',
+                  gap: 6,
+                  fontSize: 10.5,
+                  textAlign: 'center',
+                }}
+              >
+                <div>
+                  <span style={{ color: 'var(--text-faint)', display: 'block' }}>Sáng chủ thể</span>
+                  <b>{selectedProposal.metrics.beforeSubjectPct}% → {selectedProposal.metrics.afterSubjectPct}%</b>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-faint)', display: 'block' }}>Lớp sương mù</span>
+                  <b>{selectedProposal.metrics.beforeHazePct}% → {selectedProposal.metrics.afterHazePct}%</b>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-faint)', display: 'block' }}>Cháy sáng</span>
+                  <b>{selectedProposal.metrics.beforeClipPct}% → {selectedProposal.metrics.afterClipPct}%</b>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-faint)', display: 'block' }}>Tương phản</span>
+                  <b>{selectedProposal.metrics.beforeContrast} → {selectedProposal.metrics.afterContrast}</b>
+                </div>
+              </div>
+            )}
 
             {!scanning && (
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -251,7 +285,7 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                       <input type="checkbox" checked={applyFaceAi} onChange={(e) => setApplyFaceAi(e.target.checked)} />
                       <span>Làm đẹp khuôn mặt AI</span>
                     </label>
-                    <label className="ai-check" title="Khóa cấu trúc mặt, giữ lỗ chân lông & nốt đặc trưng">
+                    <label className="ai-check">
                       <input
                         type="checkbox"
                         checked={preserveIdentity}
@@ -260,7 +294,7 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                       />
                       <span>Bảo vệ diện mạo gốc</span>
                     </label>
-                    <label className="ai-check" title="Chế độ cực nhẹ cho trẻ em & người cao tuổi">
+                    <label className="ai-check">
                       <input
                         type="checkbox"
                         checked={gentleMode}
@@ -285,7 +319,6 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                       className={`btn${isLocked ? '' : ' btn--active'}`}
                       style={{ height: 22, padding: '0 8px', fontSize: 10.5 }}
                       onClick={() => toggleLockFace(idx)}
-                      title="Bấm để khóa/mở khóa xử lý khuôn mặt này"
                     >
                       {isLocked ? `🔒 Mặt #${idx + 1} (Giữ gốc)` : `✓ Mặt #${idx + 1}`}
                     </button>
@@ -295,17 +328,18 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
             )}
           </div>
 
-          <div className="studio-modal__controls" style={{ maxHeight: 540, overflowY: 'auto' }}>
+          <div className="studio-modal__controls" style={{ maxHeight: 560, overflowY: 'auto' }}>
             {scanning ? (
               <div className="lumato-tool-box" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <strong style={{ fontSize: 13, color: 'var(--text)' }}>
-                  Đang phân tích ảnh thực tế (không độ trễ giả)…
+                  AI đang phân tích đa vùng &amp; dựng thử kiểm chứng trên GPU…
                 </strong>
                 {[
-                  [1, 'Đo ánh sáng tuyến tính, phân vị P1–P99 & cháy sáng từng kênh R/G/B'],
-                  [2, 'Đo độ nét Laplacian, nhiễu sáng/màu & nén JPEG ở độ phân giải gốc 1:1'],
-                  [3, 'Nhận diện lưới AI 468 điểm khuôn mặt & đo ngược sáng từng mặt'],
-                  [4, 'Tổng hợp phương án AI Auto Master thích ứng theo ảnh'],
+                  [1, 'Đo ánh sáng tuyến tính & ma trận 25 vùng (tách chủ thể vs nền sáng, Dark-Channel Haze)'],
+                  [2, 'Nhận diện khuôn mặt đa tỷ lệ (chống bỏ sót khuôn mặt nhỏ trên ảnh nhóm 24MP)'],
+                  [3, 'Tổng hợp 4 chiến lược: Lightroom Auto · Remini HD · Studio Pro · VSCO Film'],
+                  [4, 'Dựng thử từng phương án trên GPU WebGL2 & đọc pixel kiểm chứng'],
+                  [5, 'Tự phản biện vòng 2 (sửa tối mặt / cháy sáng / còn mù) & xếp hạng tối ưu'],
                 ].map(([idx, label]) => (
                   <div
                     key={String(idx)}
@@ -329,32 +363,15 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                 <div className="lumato-tool-box">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <strong style={{ fontSize: 12, color: 'var(--text)' }}>
-                      Điểm đo thực tế: {analysis.quality.overall}/100 · {analysis.sceneLabel}
+                      Nhật ký suy tính AI · {analysis.sceneLabel}
                     </strong>
                     <span className="version-badge">{(analysis.totalPixels / 1_000_000).toFixed(1)} MP · {analysis.dynamicRangeStops} EV</span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, fontSize: 10.5, marginBottom: 6, color: 'var(--text-muted)' }}>
-                    <span>Sáng: <b>{analysis.quality.lighting}</b></span>
-                    <span>Màu: <b>{analysis.quality.color}</b></span>
-                    <span>Nét 1:1: <b>{analysis.quality.sharpness}</b></span>
-                    <span>Nhiễu: <b>{analysis.quality.noise}</b></span>
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-faint)', marginBottom: 6 }}>
-                    {analysis.quality.formulaNote}
-                  </div>
-                  {analysis.issues.length > 0 ? (
-                    <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.55 }}>
-                      {analysis.issues.slice(0, 4).map((iss) => (
-                        <li key={iss.id}>
-                          <strong style={{ color: iss.severity === 'high' ? '#fca5a5' : 'var(--text)' }}>{iss.title}</strong> ({iss.region}) — {iss.recommendation}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p style={{ margin: 0, fontSize: 11, color: '#86efac' }}>
-                      Ảnh gốc cân bằng tốt về ánh sáng, màu sắc và độ nét.
-                    </p>
-                  )}
+                  <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.55 }}>
+                    {result.reasoningTrace.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
                 </div>
 
                 <div className="ai-row">
@@ -375,7 +392,7 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                 </div>
 
                 <div className="ai-row">
-                  <label className="field__label">Phương án AI Auto Master phù hợp với ảnh này:</label>
+                  <label className="field__label">4 Phương án đã kiểm chứng trên GPU (xếp hạng từ cao xuống thấp):</label>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {result.proposals.map((p) => (
                       <button
@@ -386,9 +403,14 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                       >
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                           <strong>{p.title}</strong>
-                          <span className="version-badge" style={{ fontSize: 9 }}>{p.badge}</span>
+                          <span className="version-badge" style={{ fontSize: 9 }}>
+                            {p.badge} ({p.metrics.verifiedScore}/100)
+                          </span>
                         </div>
                         <small>{p.subtitle}</small>
+                        <div style={{ fontSize: 10, color: '#93c5fd', marginTop: 4, textAlign: 'left' }}>
+                          {p.metrics.reasoning[p.metrics.reasoning.length - 1]}
+                        </div>
                       </button>
                     ))}
                   </div>
@@ -404,7 +426,7 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                     disabled={applying || !selectedProposal}
                     onClick={applyProposal}
                   >
-                    <IconCheck size={14} /> {applying ? 'Đang áp dụng…' : 'Áp dụng không phá hủy'}
+                    <IconCheck size={14} /> {applying ? 'Đang áp dụng…' : 'Áp dụng phương án này'}
                   </button>
                 </div>
               </>

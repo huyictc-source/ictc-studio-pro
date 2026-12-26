@@ -15,6 +15,7 @@ import { DEFAULT_NEGATIVE_LAB, renderNegativeInversion } from '../src/lib/negati
 import { mergeHdrExposureFusion } from '../src/lib/hdrMerge'
 import { serializeEditToXmp } from '../src/lib/xmpExport'
 import { parseXmpPreset } from '../src/lib/xmpImport'
+import { analyzeSpatialZones, runDeepAiReasoning } from '../src/lib/aiDeepEngine'
 
 async function solidBitmap(r: number, g: number, b: number, w = 64, h = 64): Promise<ImageBitmap> {
   const c = document.createElement('canvas')
@@ -238,5 +239,39 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
     const parsed = parseXmpPreset(xml)
     expect(parsed.count).toBeGreaterThan(10)
     expect(parsed.grade.mixer?.orange.luminance).toBe(18)
+  })
+
+  it('AI Deep Reasoning avoids the bright-wall EV trap, removes haze & verifies proposals on GPU', async () => {
+    const c = document.createElement('canvas')
+    c.width = 160
+    c.height = 120
+    const ctx = c.getContext('2d')!
+    // Bright hazy beige walls & sky around outer/top frame (like DSCF4253)
+    ctx.fillStyle = 'rgb(232, 224, 210)'
+    ctx.fillRect(0, 0, 160, 120)
+    // Darker foreground subjects in lower-center
+    ctx.fillStyle = 'rgb(96, 80, 72)'
+    ctx.fillRect(28, 42, 104, 68)
+    // Skin patches inside subject area
+    ctx.fillStyle = 'rgb(168, 128, 104)'
+    ctx.fillRect(46, 56, 18, 18)
+    ctx.fillRect(88, 56, 18, 18)
+
+    const bmp = await createImageBitmap(c)
+    try {
+      const spatial = analyzeSpatialZones(bmp)
+      expect(spatial.brightBackgroundTrap).toBe(true)
+      expect(spatial.darkChannelHaze).toBeGreaterThan(0.25)
+
+      const res = await runDeepAiReasoning(bmp)
+      expect(res.proposals.length).toBe(4)
+      expect(res.reasoningTrace.length).toBeGreaterThanOrEqual(3)
+      // Must NOT darken the subjects like old -0.38 EV bug
+      expect((res.proposals[0].adjustments.exposure ?? 0)).toBeGreaterThanOrEqual(-0.05)
+      expect((res.proposals[0].adjustments.dehaze ?? 0)).toBeGreaterThanOrEqual(10)
+      expect(res.proposals[0].metrics.verifiedScore).toBeGreaterThan(50)
+    } finally {
+      bmp.close()
+    }
   })
 })

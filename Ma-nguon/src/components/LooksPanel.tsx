@@ -70,6 +70,15 @@ export function LooksPanel() {
   const [top5Notes, setTop5Notes] = useState<Record<string, string>>({})
   const [recommending, setRecommending] = useState(false)
   const [userLooks, setUserLooks] = useState<Look[]>(loadUserLooks)
+
+  useEffect(() => {
+    const syncUserLooks = () => {
+      setUserLooks(loadUserLooks())
+      setFamily('Của tôi')
+    }
+    window.addEventListener('sac:user-looks-updated', syncUserLooks)
+    return () => window.removeEventListener('sac:user-looks-updated', syncUserLooks)
+  }, [])
   const [adaptive, setAdaptive] = useState(false)
   const [colorOnly, setColorOnly] = useState(false)
   const [lockWb, setLockWb] = useState(false)

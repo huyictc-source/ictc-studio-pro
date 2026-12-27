@@ -21,6 +21,7 @@ import { TemplatesDialog } from './components/TemplatesDialog'
 import { LicenseDialog } from './components/LicenseDialog'
 import { UpdateDialog } from './components/UpdateDialog'
 import { AiScanOverlay } from './components/AiScanOverlay'
+import { PromptStudioDialog } from './components/PromptStudioDialog'
 import { SharpQualityDialog } from './components/SharpQualityDialog'
 import { NegativeLabDialog } from './components/NegativeLabDialog'
 import { MidiDialog } from './components/MidiDialog'
@@ -63,6 +64,7 @@ export default function App() {
 
   const [exporting, setExporting] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
+  const [promptStudioOpen, setPromptStudioOpen] = useState(false)
   const [idOpen, setIdOpen] = useState(false)
   const [skyOpen, setSkyOpen] = useState(false)
   const [bokehOpen, setBokehOpen] = useState(false)
@@ -219,6 +221,7 @@ export default function App() {
         hasUpdate={Boolean(updateResult?.ok && updateResult.hasUpdate)}
         onOpenUpdate={() => setUpdateOpen(true)}
         onOpenAiScan={() => setAiScanOpen(true)}
+        onOpenPromptStudio={() => setPromptStudioOpen(true)}
         onOpenSharpQuality={() => setSharpOpen(true)}
       />
 
@@ -256,7 +259,7 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v4.3.0</span>
+              <span>ICTC Studio Pro v4.4.0</span>
               {image.isRaw && (
                 <span style={{ color: '#93c5fd', fontWeight: 600 }} title="Đang giải mã từ ảnh xem trước JPEG nhúng trong tệp RAW">
                   RAW · Xem nhanh JPEG nhúng
@@ -394,6 +397,7 @@ export default function App() {
       {tplOpen && <TemplatesDialog onClose={() => setTplOpen(false)} />}
       {faceAiOpen && <FaceAiDialog onClose={() => setFaceAiOpen(false)} />}
       {aiScanOpen && <AiScanOverlay onClose={() => setAiScanOpen(false)} />}
+      {promptStudioOpen && <PromptStudioDialog onClose={() => setPromptStudioOpen(false)} />}
       {sharpOpen && (
         <SharpQualityDialog
           onClose={() => setSharpOpen(false)}

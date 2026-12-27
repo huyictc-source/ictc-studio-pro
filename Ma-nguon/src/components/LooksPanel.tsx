@@ -5,22 +5,11 @@ import { cloneGrade } from '../types/grade'
 import { Renderer } from '../engine/Renderer'
 import { downloadBlob, exportDimensions } from '../lib/export'
 import { loadUserLooks, parseUserPack, saveUserLooks, serializeUserPack } from '../lib/userPresets'
-import { analyzeImageDeep, measureQuickRadiometric, type SceneCategory } from '../lib/deepImageAnalysis'
+import { measureQuickRadiometric } from '../lib/deepImageAnalysis'
+import { recommendTopLooksGpu } from '../lib/aiDeepEngine'
 import { workingSpace } from '../lib/colorSpace'
 
 const RECENT_KEY = 'sac-recent-looks-v1'
-const SCENE_TOP5_IDS: Record<SceneCategory, string[]> = {
-  portrait_studio: ['v4_29_vietnamese_portrait', 'v4_03_korean_luxury', 'v4_32_studio_beauty', 'v4_02_natural_premium', 'v4_15_cinematic_portrait'],
-  portrait_backlit: ['v4_21_golden_hour', 'v4_04_korean_wedding', 'v4_06_japanese_airy', 'v4_08_wedding_fine_art', 'v4_18_warm_film'],
-  portrait_group: ['v4_30_family_natural', 'v4_01_natural_dslr', 'v4_29_vietnamese_portrait', 'v4_23_outdoor_premium', 'v4_40_champagne_gold'],
-  wedding: ['v4_04_korean_wedding', 'v4_08_wedding_fine_art', 'v4_09_wedding_ivory', 'v4_10_wedding_luxury', 'v4_40_champagne_gold'],
-  landscape: ['v4_35_landscape_hdr_natural', 'v4_23_outdoor_premium', 'v4_25_tropical_travel', 'v4_24_forest_green', 'v4_26_ocean_blue'],
-  night: ['v4_27_night_luxury', 'v4_16_cinematic_teal_orange', 'v4_17_hollywood_cinema', 'v4_13_luxury_black', 'v4_28_urban_street'],
-  sunset_warm: ['v4_21_golden_hour', 'v4_22_sunset_romance', 'v4_18_warm_film', 'v4_15_cinematic_portrait', 'v4_40_champagne_gold'],
-  high_key: ['v4_14_luxury_white', 'v4_03_korean_luxury', 'v4_05_korean_pastel', 'v4_31_baby_soft', 'v4_33_commercial_clean'],
-  low_key: ['v4_13_luxury_black', 'v4_11_european_editorial', 'v4_39_chocolate_portrait', 'v4_36_bw_fine_art', 'v4_27_night_luxury'],
-  general: ['v4_01_natural_dslr', 'v4_02_natural_premium', 'v4_23_outdoor_premium', 'v4_20_analog_classic', 'v4_11_european_editorial'],
-}
 
 function loadRecent(): string[] {
   try {
@@ -77,6 +66,7 @@ export function LooksPanel() {
   const [hiddenIds, setHiddenIds] = useState<string[]>(loadHidden)
   const [recentIds, setRecentIds] = useState<string[]>(loadRecent)
   const [top5Ids, setTop5Ids] = useState<string[]>([])
+  const [top5Notes, setTop5Notes] = useState<Record<string, string>>({})
   const [recommending, setRecommending] = useState(false)
   const [userLooks, setUserLooks] = useState<Look[]>(loadUserLooks)
   const [adaptive, setAdaptive] = useState(false)
@@ -148,6 +138,7 @@ export function LooksPanel() {
     setSelected('neutral')
     setAmount(100)
     setTop5Ids([])
+    setTop5Notes({})
     baseEditRef.current = null
     thumbUrlsRef.current.forEach(URL.revokeObjectURL)
     thumbUrlsRef.current = []
@@ -158,13 +149,14 @@ export function LooksPanel() {
     if (!image || recommending) return
     setRecommending(true)
     try {
-      const analysis = await analyzeImageDeep(image.bitmap)
-      const ids = SCENE_TOP5_IDS[analysis.sceneCategory] ?? SCENE_TOP5_IDS.general
-      setTop5Ids(ids)
+      const blendOpts: BlendLookOptions = { colorOnly, lockWhiteBalance: lockWb, lockRetouch: true }
+      const res = await recommendTopLooksGpu(image.bitmap, allLooks, blendOpts)
+      setTop5Ids(res.top5.map((x) => x.id))
+      setTop5Notes(Object.fromEntries(res.top5.map((x) => [x.id, x.reason])))
       setFamily('AI Gợi ý Top 5')
       useEditor.getState().notify({
         kind: 'info',
-        message: `AI đã chọn Top 5 bộ màu phù hợp nhất cho thể loại "${analysis.sceneLabel}".`,
+        message: `AI đã dựng thử 16 bộ màu trên GPU WebGL2 & chọn Top 5 chuẩn nhất cho "${res.sceneLabel}" (Top #1: ${res.top5[0]?.score ?? 0}/100đ).`,
       })
     } finally {
       setRecommending(false)
@@ -418,9 +410,9 @@ export function LooksPanel() {
           className="btn btn--primary looks-smart-bar__ai"
           disabled={!image || recommending}
           onClick={() => void runRecommendTop5()}
-          title="Phân tích ánh sáng, màu sắc & khuôn mặt thực tế để gợi ý Top 5 bộ màu Studio Master phù hợp nhất"
+          title="Dựng thử 16 bộ màu trên GPU WebGL2, đo tông da & dải sáng thực tế để chọn Top 5 chuẩn nhất"
         >
-          {recommending ? 'Đang phân tích ảnh…' : '✦ AI Gợi ý Top 5 màu hợp ảnh'}
+          {recommending ? 'Đang dựng thử GPU (16 màu)…' : '✦ AI Gợi ý Top 5 màu hợp ảnh'}
         </button>
         <div className="looks-smart-bar__row">
           <button
@@ -629,7 +621,7 @@ export function LooksPanel() {
                     )}
                   </div>
                   <strong>{l.name}</strong>
-                  <small>{l.family}</small>
+                  <small>{family === 'AI Gợi ý Top 5' && top5Notes[l.id] ? top5Notes[l.id] : l.family}</small>
                 </div>
               )
             })}

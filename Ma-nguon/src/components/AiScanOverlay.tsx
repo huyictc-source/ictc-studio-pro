@@ -243,9 +243,9 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                   background: 'var(--bg)',
                   border: '1px solid var(--border)',
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(4, 1fr)',
+                  gridTemplateColumns: 'repeat(5, 1fr)',
                   gap: 6,
-                  fontSize: 10.5,
+                  fontSize: 10.2,
                   textAlign: 'center',
                 }}
               >
@@ -262,8 +262,14 @@ export function AiScanOverlay({ onClose }: { onClose: () => void }) {
                   <b>{selectedProposal.metrics.beforeClipPct}% → {selectedProposal.metrics.afterClipPct}%</b>
                 </div>
                 <div>
-                  <span style={{ color: 'var(--text-faint)', display: 'block' }}>Tương phản</span>
-                  <b>{selectedProposal.metrics.beforeContrast} → {selectedProposal.metrics.afterContrast}</b>
+                  <span style={{ color: 'var(--text-faint)', display: 'block' }}>Vi chi tiết</span>
+                  <b>{selectedProposal.metrics.beforeMicroContrast} → {selectedProposal.metrics.afterMicroContrast}</b>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-faint)', display: 'block' }}>Tông da</span>
+                  <b style={{ color: selectedProposal.metrics.skinCastWarning === 'none' ? '#22c55e' : '#f59e0b' }}>
+                    {selectedProposal.metrics.skinHueDeg}° {selectedProposal.metrics.skinCastWarning === 'none' ? '✓' : '⚠'}
+                  </b>
                 </div>
               </div>
             )}

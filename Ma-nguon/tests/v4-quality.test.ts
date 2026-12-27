@@ -15,7 +15,15 @@ import { DEFAULT_NEGATIVE_LAB, renderNegativeInversion } from '../src/lib/negati
 import { mergeHdrExposureFusion } from '../src/lib/hdrMerge'
 import { serializeEditToXmp } from '../src/lib/xmpExport'
 import { parseXmpPreset } from '../src/lib/xmpImport'
-import { analyzeSpatialZones, runDeepAiReasoning } from '../src/lib/aiDeepEngine'
+import {
+  analyzeSpatialZones,
+  computeAdaptiveArtisticEnhancement,
+  measureSpatialFromRgba,
+  recommendTopLooksGpu,
+  runDeepAiReasoning,
+} from '../src/lib/aiDeepEngine'
+import { parsePromptIntent, runPromptAiEnhance } from '../src/lib/promptAiEngine'
+import { PROMPT_LIBRARY } from '../src/types/promptLibrary'
 
 async function solidBitmap(r: number, g: number, b: number, w = 64, h = 64): Promise<ImageBitmap> {
   const c = document.createElement('canvas')
@@ -270,8 +278,95 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
       expect((res.proposals[0].adjustments.exposure ?? 0)).toBeGreaterThanOrEqual(-0.05)
       expect((res.proposals[0].adjustments.dehaze ?? 0)).toBeGreaterThanOrEqual(10)
       expect(res.proposals[0].metrics.verifiedScore).toBeGreaterThan(50)
+      expect(res.spatial.zoneGrid.length).toBe(25)
     } finally {
       bmp.close()
+    }
+  })
+
+  it('v4.4 WebGL flipY spatial alignment, GPU Top-5 Look Recommender & Adaptive 1-Tap Enhancers', async () => {
+    // 1. Verify flipY=true reads bottom-up WebGL readPixels buffer identically to top-down Canvas
+    const w = 40
+    const h = 40
+    const topDown = new Uint8Array(w * h * 4)
+    const bottomUp = new Uint8Array(w * h * 4)
+    for (let y = 0; y < h; y++) {
+      const isTopSky = y < 12
+      const r = isTopSky ? 235 : 85
+      const g = isTopSky ? 240 : 72
+      const b = isTopSky ? 250 : 64
+      for (let x = 0; x < w; x++) {
+        const iTop = (y * w + x) * 4
+        const iBot = ((h - 1 - y) * w + x) * 4
+        topDown[iTop] = r; topDown[iTop + 1] = g; topDown[iTop + 2] = b; topDown[iTop + 3] = 255
+        bottomUp[iBot] = r; bottomUp[iBot + 1] = g; bottomUp[iBot + 2] = b; bottomUp[iBot + 3] = 255
+      }
+    }
+    const mCanvas = measureSpatialFromRgba(topDown, w, h, false)
+    const mWebGl = measureSpatialFromRgba(bottomUp, w, h, true)
+    expect(mWebGl.skyPct).toBeCloseTo(mCanvas.skyPct, 1)
+    expect(mWebGl.subjectLinearLum).toBeCloseTo(mCanvas.subjectLinearLum, 4)
+    expect(mWebGl.backgroundLinearLum).toBeCloseTo(mCanvas.backgroundLinearLum, 4)
+
+    // 2. Verify GPU Top-5 Recommender & Adaptive 1-Tap Enhancers on a real portrait bitmap
+    const c = document.createElement('canvas')
+    c.width = 160
+    c.height = 120
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = 'rgb(228, 224, 214)'
+    ctx.fillRect(0, 0, 160, 120)
+    ctx.fillStyle = 'rgb(98, 82, 74)'
+    ctx.fillRect(28, 42, 104, 68)
+    ctx.fillStyle = 'rgb(176, 134, 108)'
+    ctx.fillRect(52, 56, 22, 22)
+    ctx.fillRect(92, 56, 22, 22)
+
+    const bmp = await createImageBitmap(c)
+    try {
+      const rec = await recommendTopLooksGpu(bmp, LOOKS)
+      expect(rec.top5.length).toBe(5)
+      expect(rec.top5[0].score).toBeGreaterThanOrEqual(rec.top5[4].score)
+      expect(rec.top5[0].reason).toContain('/100đ')
+
+      const enh = await computeAdaptiveArtisticEnhancement(bmp, 'skin_glow')
+      expect(enh.verifiedScore).toBeGreaterThan(50)
+      expect(enh.summary).toContain('/100đ')
+      expect(enh.adjustments.skinSmooth).toBeLessThanOrEqual(18)
+    } finally {
+      bmp.close()
+    }
+  })
+
+  it('AI Prompt Studio parses Vietnamese prompt + negations, fuses Reference Image 3D LUT & verifies on GPU', async () => {
+    expect(PROMPT_LIBRARY.length).toBeGreaterThanOrEqual(25)
+
+    // Negation & semantic parsing test
+    const parsed = parsePromptIntent(
+      'Làm ảnh trong trẻo Hàn Quốc, khử sương mù, sắc nét Remini, mịn da giữ lỗ chân lông không hạt phim',
+    )
+    expect(parsed.noGrain).toBe(true)
+    expect(parsed.preserveNaturalSkin).toBe(true)
+    expect(parsed.adjustments.grain ?? 0).toBe(0)
+    expect(parsed.matchedTags.length).toBeGreaterThanOrEqual(3)
+
+    // Full GPU-verified Prompt + Reference Image test
+    const src = await solidBitmap(125, 118, 112, 96, 72)
+    const ref = await solidBitmap(168, 148, 122, 96, 72)
+    try {
+      const res = await runPromptAiEnhance(src, PROMPT_LIBRARY[0].prompt, {
+        referenceBitmap: ref,
+        referenceName: 'mau_han_quoc.jpg',
+        promptStrength: 100,
+        referenceStrength: 65,
+      })
+      expect(res.matchedTags.length).toBeGreaterThan(0)
+      expect(res.referenceReport?.name).toBe('mau_han_quoc.jpg')
+      expect(res.grade.lut).toBeDefined()
+      expect(res.grade.lut?.amount).toBeCloseTo(0.65, 2)
+      expect(res.metrics.verifiedScore).toBeGreaterThan(50)
+    } finally {
+      src.close()
+      ref.close()
     }
   })
 })

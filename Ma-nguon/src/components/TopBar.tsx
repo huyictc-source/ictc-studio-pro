@@ -36,6 +36,7 @@ interface TopBarProps {
   hasUpdate: boolean
   onOpenUpdate: () => void
   onOpenAiScan: () => void
+  onOpenPromptStudio: () => void
   onOpenSharpQuality: () => void
 }
 
@@ -56,6 +57,7 @@ export function TopBar({
   hasUpdate,
   onOpenUpdate,
   onOpenAiScan,
+  onOpenPromptStudio,
   onOpenSharpQuality,
 }: TopBarProps) {
   const image = useEditor((s) => s.image)
@@ -88,8 +90,8 @@ export function TopBar({
         <span className="topbar__name">
           ICTC <small>STUDIO PRO</small>
         </span>
-        <span className="version-badge" title="ICTC Studio Pro v4.3.0">
-          v4.3.0
+        <span className="version-badge" title="ICTC Studio Pro v4.4.0">
+          v4.4.0
         </span>
         <button
           type="button"
@@ -150,10 +152,20 @@ export function TopBar({
             type="button"
             className="btn btn--ai-magic"
             onClick={onOpenAiScan}
-            title="AI Quét từng điểm ảnh & lưới 468 điểm khuôn mặt — đề xuất 3 phương án ảnh đẹp nhất (Phím tắt A)"
+            title="AI Quét từng điểm ảnh & lưới 468 điểm khuôn mặt — đề xuất 4 phương án kiểm chứng GPU (Phím tắt A)"
           >
             <IconSparkles size={14} />
             <span>AI Làm đẹp</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn--active"
+            onClick={onOpenPromptStudio}
+            title="Điền Prompt mô tả + Chèn ảnh mẫu tham chiếu + Thư viện 28+ Prompt mẫu chuyên nghiệp"
+          >
+            <IconSparkles size={14} />
+            <span>AI Prompt</span>
           </button>
 
           <button

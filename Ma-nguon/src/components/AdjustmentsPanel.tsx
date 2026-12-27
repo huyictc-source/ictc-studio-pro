@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useEditor } from '../state/editorStore'
 import { useDict } from '../i18n'
 import {
@@ -6,6 +7,10 @@ import {
   isDefault,
   type AdjustmentGroup,
 } from '../types/adjustments'
+import {
+  computeAdaptiveArtisticEnhancement,
+  type ArtisticEnhanceMode,
+} from '../lib/aiDeepEngine'
 import { PresetStrip } from './PresetStrip'
 import { MixerPanel } from './MixerPanel'
 import { Slider } from './Slider'
@@ -13,32 +18,28 @@ import { IconDownload, IconReset } from './icons'
 
 const COLOR_GROUPS: AdjustmentGroup[] = ['light', 'color']
 
-const ARTISTIC_ENHANCERS = [
+const ARTISTIC_ENHANCERS: { id: ArtisticEnhanceMode; label: string; desc: string }[] = [
   {
     id: 'pure_clear',
     label: 'Trong Trẻo Tinh Khiết',
-    desc: 'Sáng trong, mở tối thoáng & khử mù nhẹ',
-    patch: { exposure: 0.16, highlights: -20, shadows: 22, whites: 8, dehaze: 8, vibrance: 12, glow: 12, sharpness: 12 },
+    desc: 'AI đo 25 vùng: sáng trong, mở tối & khử mù chuẩn',
   },
   {
     id: 'skin_glow',
     label: 'Da Đẹp Sáng Hồng',
-    desc: 'Mịn da giữ lỗ chân lông, sáng & ửng hồng',
-    patch: { exposure: 0.14, highlights: -16, shadows: 18, skinSmooth: 34, skinEven: 30, skinBrighten: 18, skinRosy: 24, skinDeshine: 24, glow: 14 },
+    desc: 'AI Vectorscope da: mịn tự nhiên giữ lỗ chân lông',
   },
   {
     id: 'art_depth',
     label: 'Nghệ Thuật Sâu Lắng',
-    desc: 'Tạo khối ánh sáng, độ nổi sâu & chất phim',
-    patch: { contrast: 14, highlights: -22, shadows: 10, blacks: -6, clarity: 14, dodgeBurn: 24, fade: 8, vignette: 14 },
+    desc: 'AI tạo khối ánh sáng, độ nổi sâu & chất phim',
   },
   {
     id: 'muse_light',
     label: 'Nàng Thơ Ngược Nắng',
-    desc: 'Ánh sáng bồng bềnh mềm mại giàu cảm xúc',
-    patch: { exposure: 0.2, temperature: 6, highlights: -22, shadows: 24, saturation: -6, texture: -8, glow: 30, halation: 14 },
+    desc: 'AI cân ngược sáng mềm mại, bảo vệ vùng sáng',
   },
-] as const
+]
 
 export function AdjustmentsPanel({ onExport }: { onExport: () => void }) {
   const image = useEditor((s) => s.image)
@@ -47,6 +48,7 @@ export function AdjustmentsPanel({ onExport }: { onExport: () => void }) {
   const setAdjustment = useEditor((s) => s.setAdjustment)
   const endEdit = useEditor((s) => s.endEdit)
   const resetAdjustments = useEditor((s) => s.resetAdjustments)
+  const [busyMode, setBusyMode] = useState<ArtisticEnhanceMode | null>(null)
   const t = useDict()
 
   if (!image) {
@@ -59,26 +61,40 @@ export function AdjustmentsPanel({ onExport }: { onExport: () => void }) {
 
   const untouched = isDefault(adjustments)
 
+  const runAdaptiveEnhancer = async (item: (typeof ARTISTIC_ENHANCERS)[number]) => {
+    if (!image || busyMode) return
+    setBusyMode(item.id)
+    try {
+      const res = await computeAdaptiveArtisticEnhancement(image.bitmap, item.id)
+      useEditor.getState().commit(
+        { adjustments: { ...useEditor.getState().edit.adjustments, ...res.adjustments } },
+        { kind: 'text', text: `AI Nghệ thuật: ${item.label} (${res.verifiedScore}/100đ)` },
+      )
+      useEditor.getState().notify({
+        kind: 'info',
+        message: `${item.label} — ${res.summary}`,
+      })
+    } finally {
+      setBusyMode(null)
+    }
+  }
+
   return (
     <aside className="panel">
       <div className="panel__scroll">
         <section className="group">
-          <h2 className="group__title">Tối Ưu Nghệ Thuật 1 Chạm</h2>
+          <h2 className="group__title">Tối Ưu Nghệ Thuật 1 Chạm (AI Thích Ứng)</h2>
           <div className="lumato-preset-grid">
             {ARTISTIC_ENHANCERS.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                className="lumato-preset-card"
+                className={`lumato-preset-card${busyMode === item.id ? ' lumato-preset-card--active' : ''}`}
+                disabled={busyMode !== null}
                 title={item.desc}
-                onClick={() =>
-                  useEditor.getState().commit(
-                    { adjustments: { ...useEditor.getState().edit.adjustments, ...item.patch } },
-                    { kind: 'text', text: `Nghệ thuật: ${item.label}` },
-                  )
-                }
+                onClick={() => void runAdaptiveEnhancer(item)}
               >
-                <strong>{item.label}</strong>
+                <strong>{busyMode === item.id ? 'Đang phân tích GPU…' : item.label}</strong>
                 <small>{item.desc}</small>
               </button>
             ))}

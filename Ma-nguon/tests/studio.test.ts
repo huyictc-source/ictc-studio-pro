@@ -38,7 +38,7 @@ describe('SAC Studio colour workflow',()=>{
   expect(Math.abs(gb[0]-ga[0])+Math.abs(gb[1]-ga[1])+Math.abs(gb[2]-ga[2])).toBeLessThan(5)
  })
  test('recipe round-trips curves and mixer; rejects unrelated or non-finite input',()=>{
-  const look=LOOKS.find(x=>x.id==='chrome')!,recipe=readRecipe(JSON.stringify({format:'sac-recipe',version:1,adjustments:look.adjustments,grade:look.grade}))
+  const look=LOOKS[1]!,recipe=readRecipe(JSON.stringify({format:'sac-recipe',version:1,adjustments:look.adjustments,grade:look.grade}))
   expect(sameGrade(recipe.grade,look.grade)).toBe(true)
   expect(()=>readRecipe('{}')).toThrow()
   const invalid=readRecipe('{"format":"sac-recipe","version":1,"adjustments":{"exposure":1e309,"sharpness":99999}}')

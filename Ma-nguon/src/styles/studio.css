@@ -216,10 +216,12 @@ body,
 /* Left Presets & Looks Library */
 .looks-panel {
   border-right: 1px solid var(--border);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--surface);
-  padding: 12px;
+  padding: 10px;
   scrollbar-width: thin;
+  min-width: 0;
 }
 .eyebrow {
   font-size: 9px;

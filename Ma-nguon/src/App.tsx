@@ -42,6 +42,9 @@ import { useDict } from './i18n'
 import { LooksPanel } from './components/LooksPanel'
 import { Library } from './components/Library'
 import { Workflow } from './components/Workflow'
+import { importExternalPresetFiles, isPresetFile } from './lib/presetImport'
+import { blendLook } from './types/looks'
+import { cloneGrade } from './types/grade'
 
 type StudioTab = 'adjust' | 'portrait' | 'background' | 'color' | 'crop' | 'history'
 
@@ -198,12 +201,54 @@ export default function App() {
         dragDepth.current -= 1
         if (dragDepth.current <= 0) setDraggingOver(false)
       }}
-      onDrop={(e) => {
+      onDrop={async (e) => {
         e.preventDefault()
         dragDepth.current = 0
         setDraggingOver(false)
         const files = [...e.dataTransfer.files]
-        if (files.length) window.dispatchEvent(new CustomEvent('sac:files', { detail: files }))
+        if (!files.length) return
+
+        const presetFiles = files.filter(isPresetFile)
+        const imageFiles = files.filter((f) => !isPresetFile(f))
+
+        if (imageFiles.length > 0) {
+          window.dispatchEvent(new CustomEvent('sac:files', { detail: imageFiles }))
+        }
+
+        if (presetFiles.length > 0) {
+          const { imported, allUserLooks, errors } = await importExternalPresetFiles(presetFiles)
+          if (imported.length > 0) {
+            const first = imported[0]
+            const st = useEditor.getState()
+            if (st.image) {
+              const base = {
+                adjustments: { ...st.edit.adjustments },
+                grade: cloneGrade(st.edit.grade),
+              }
+              const blended = blendLook(first, 100, base, { lockRetouch: true })
+              st.commit(blended, { kind: 'text', text: `Preset ngoài: ${first.name}` })
+            }
+            setShowLooks(true)
+            window.dispatchEvent(
+              new CustomEvent('sac:presets-imported', {
+                detail: { imported, allUserLooks, appliedId: st.image ? first.id : null },
+              }),
+            )
+            const extra = imported.length > 1 ? ` (+${imported.length - 1} preset khác)` : ''
+            st.notify({
+              kind: 'info',
+              message: st.image
+                ? `Đã áp dụng "${first.name}"${extra} và tự lưu vào thư viện (Của tôi).`
+                : `Đã tự lưu ${imported.length} preset vào thư viện (Của tôi). Mở ảnh để áp dụng ngay.`,
+            })
+          }
+          if (errors.length > 0) {
+            useEditor.getState().notify({
+              kind: 'error',
+              message: errors[0],
+            })
+          }
+        }
       }}
     >
       <TopBar
@@ -262,7 +307,7 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v4.6.0</span>
+              <span>ICTC Studio Pro v4.6.1</span>
               {image.isRaw && (
                 <span style={{ color: '#93c5fd', fontWeight: 600 }} title="Đang giải mã từ ảnh xem trước JPEG nhúng trong tệp RAW">
                   RAW · Xem nhanh JPEG nhúng
@@ -368,10 +413,15 @@ export default function App() {
 
       <Library />
 
-      {image && draggingOver && (
+      {draggingOver && (
         <div className="backdrop" style={{ pointerEvents: 'none' }}>
           <div className="dialog" style={{ padding: '28px 32px', textAlign: 'center' }}>
-            {t.dropzone.replace}
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>
+              {image ? t.dropzone.replace : 'Thả ảnh vào để bắt đầu chỉnh sửa'}
+            </div>
+            <div style={{ fontSize: 12, opacity: 0.8 }}>
+              Hoặc thả tệp Preset (.xmp, .cube, .lrtemplate, .json) để áp dụng ngay &amp; tự lưu vào thư viện
+            </div>
           </div>
         </div>
       )}

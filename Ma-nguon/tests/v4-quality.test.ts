@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_ADJUSTMENTS } from '../src/types/adjustments'
 import { defaultGrade } from '../src/types/grade'
 import { freshEdit, sameEdit } from '../src/types/edit'
-import { LOOKS, blendLook } from '../src/types/looks'
-import { LOOKS_MASTER_V4 } from '../src/types/looksMasterV4'
+import { LOOKS, blendLook, type Look } from '../src/types/looks'
 import { DEFAULT_FACE_BEAUTY } from '../src/lib/faceAi'
 import { effectiveFaceOptions } from '../src/lib/retouchLayer'
 import { analyzeImageDeep, srgbToLinear } from '../src/lib/deepImageAnalysis'
@@ -43,12 +42,20 @@ async function solidBitmap(r: number, g: number, b: number, w = 64, h = 64): Pro
   return await createImageBitmap(c)
 }
 
+const TEST_LOOKS: Look[] = [
+  { id: 't_airy', name: 'Test Airy', family: 'Test', description: '', color: '#eee', adjustments: { ...DEFAULT_ADJUSTMENTS, exposure: 0.14, temperature: -4, highlights: -20, shadows: 18, vibrance: 10 }, grade: defaultGrade() },
+  { id: 't_cinema', name: 'Test Cinema', family: 'Test', description: '', color: '#223', adjustments: { ...DEFAULT_ADJUSTMENTS, contrast: 14, highlights: -22, shadows: 8, blacks: -6, filmPrint: 38, colorDensity: 20 }, grade: defaultGrade() },
+  { id: 't_warm', name: 'Test Warm', family: 'Test', description: '', color: '#da8', adjustments: { ...DEFAULT_ADJUSTMENTS, temperature: 10, tint: 2, contrast: 8, highlights: -16, shadows: 12 }, grade: defaultGrade() },
+  { id: 't_cool', name: 'Test Cool', family: 'Test', description: '', color: '#8ad', adjustments: { ...DEFAULT_ADJUSTMENTS, temperature: -10, dehaze: 10, vibrance: 12, highlights: -18 }, grade: defaultGrade() },
+  { id: 't_studio', name: 'Test Studio', family: 'Test', description: '', color: '#ccc', adjustments: { ...DEFAULT_ADJUSTMENTS, exposure: 0.08, contrast: 6, highlights: -14, shadows: 14, clarity: 6 }, grade: defaultGrade() },
+]
+
 describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
   it('preset at 0% returns exact untouched user base (adjustments + curves + grade)', () => {
     const baseAdj = { ...DEFAULT_ADJUSTMENTS, exposure: 0.42, temperature: 12, skinSmooth: 14 }
     const baseGrade = defaultGrade()
     baseGrade.wheels.gain = { x: 0.1, y: -0.05, master: 0.02 }
-    const lookA = LOOKS_MASTER_V4[2]
+    const lookA = TEST_LOOKS[0]
 
     const res = blendLook(lookA, 0, { adjustments: baseAdj, grade: baseGrade })
     expect(res.adjustments).toEqual(baseAdj)
@@ -57,9 +64,9 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
 
   it('switching preset A -> B -> A on same base never accumulates', () => {
     const base = { adjustments: { ...DEFAULT_ADJUSTMENTS, exposure: 0.25 }, grade: defaultGrade() }
-    const a1 = blendLook(LOOKS_MASTER_V4[2], 100, base)
-    const b1 = blendLook(LOOKS_MASTER_V4[14], 100, base)
-    const a2 = blendLook(LOOKS_MASTER_V4[2], 100, base)
+    const a1 = blendLook(TEST_LOOKS[0], 100, base)
+    const b1 = blendLook(TEST_LOOKS[1], 100, base)
+    const a2 = blendLook(TEST_LOOKS[0], 100, base)
     expect(a2.adjustments).toEqual(a1.adjustments)
     expect(b1.adjustments).not.toEqual(a1.adjustments)
   })
@@ -69,7 +76,7 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
       adjustments: { ...DEFAULT_ADJUSTMENTS, exposure: 0.5, highlights: -15, temperature: 18, skinSmooth: 12 },
       grade: defaultGrade(),
     }
-    const res = blendLook(LOOKS_MASTER_V4[2], 100, base, {
+    const res = blendLook(TEST_LOOKS[0], 100, base, {
       colorOnly: true,
       lockWhiteBalance: true,
       lockRetouch: true,
@@ -85,7 +92,7 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
       adjustments: { ...DEFAULT_ADJUSTMENTS, exposure: 4.95, contrast: 98, highlights: -95 },
       grade: defaultGrade(),
     }
-    const res = blendLook(LOOKS_MASTER_V4[11], 150, base)
+    const res = blendLook(TEST_LOOKS[1], 150, base)
     expect(res.adjustments.exposure).toBeLessThanOrEqual(5)
     expect(res.adjustments.contrast).toBeLessThanOrEqual(100)
     expect(res.adjustments.highlights).toBeGreaterThanOrEqual(-100)
@@ -138,16 +145,9 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
     expect(bytes.length).toBeGreaterThan(16 * 8 * 6)
   })
 
-  it('all 40 Studio Master v4 presets have unique IDs and safe WebGL2 studio tonal ranges', () => {
-    expect(LOOKS_MASTER_V4.length).toBe(40)
-    const ids = new Set(LOOKS.map((l) => l.id))
-    expect(ids.size).toBe(LOOKS.length)
-    for (const p of LOOKS_MASTER_V4) {
-      expect(p.adjustments.highlights).toBeGreaterThanOrEqual(-32)
-      expect(p.adjustments.blacks).toBeGreaterThanOrEqual(-14)
-      expect(p.adjustments.exposure).toBeGreaterThanOrEqual(-0.2)
-      expect(p.adjustments.exposure).toBeLessThanOrEqual(0.25)
-    }
+  it('clean built-in LOOKS catalog contains strictly Neutral (all built-in/Drive/legacy presets purged)', () => {
+    expect(LOOKS.length).toBe(1)
+    expect(LOOKS[0].id).toBe('neutral')
   })
 
   it('AI Culling burst grouping clusters near-duplicate dHash shots and crowns best score', () => {
@@ -331,7 +331,7 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
 
     const bmp = await createImageBitmap(c)
     try {
-      const rec = await recommendTopLooksGpu(bmp, LOOKS)
+      const rec = await recommendTopLooksGpu(bmp, TEST_LOOKS)
       expect(rec.top5.length).toBe(5)
       expect(rec.top5[0].score).toBeGreaterThanOrEqual(rec.top5[4].score)
       expect(rec.top5[0].reason).toContain('/100đ')

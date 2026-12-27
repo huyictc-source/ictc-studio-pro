@@ -5,7 +5,6 @@ import {
   CALIBRATION_KEYS,
   normaliseCalibration,
 } from './calibration'
-import { LOOKS_MASTER_V4 } from './looksMasterV4'
 
 export type Look = {
   id: string
@@ -28,10 +27,11 @@ const NEUTRAL_LOOK: Look = {
 }
 
 /**
- * Curated clean preset catalog (v4.4.2):
- * Strictly 1 Neutral + 40 calibrated Studio Master v4 presets (zero Drive/imported/muddy legacy packs).
+ * Clean preset catalog (v4.6.1):
+ * Strictly Neutral only — all built-in/Drive/legacy presets removed per user request.
+ * Users can import .xmp / .cube or save their own custom recipes.
  */
-export const LOOKS: Look[] = [NEUTRAL_LOOK, ...LOOKS_MASTER_V4]
+export const LOOKS: Look[] = [NEUTRAL_LOOK]
 
 export interface BlendLookOptions {
   /** Only apply color grading (curves, HSL, calibration, wheels, sat/vibrance/temp/tint); keep user's lighting. */

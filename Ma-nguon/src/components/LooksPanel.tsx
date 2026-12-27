@@ -4,7 +4,8 @@ import { LOOKS, blendLook, type BlendLookOptions, type Look } from '../types/loo
 import { cloneGrade } from '../types/grade'
 import { Renderer } from '../engine/Renderer'
 import { downloadBlob, exportDimensions } from '../lib/export'
-import { loadUserLooks, parseUserPack, saveUserLooks, serializeUserPack } from '../lib/userPresets'
+import { loadUserLooks, saveUserLooks, serializeUserPack } from '../lib/userPresets'
+import { importExternalPresetFiles } from '../lib/presetImport'
 import { measureQuickRadiometric } from '../lib/deepImageAnalysis'
 import { recommendTopLooksGpu } from '../lib/aiDeepEngine'
 import { workingSpace } from '../lib/colorSpace'
@@ -147,6 +148,13 @@ export function LooksPanel() {
 
   const runRecommendTop5 = async () => {
     if (!image || recommending) return
+    if (allLooks.length <= 1) {
+      useEditor.getState().notify({
+        kind: 'info',
+        message: 'Kho bộ màu đang trống — hãy lưu màu cá nhân (+ Lưu) hoặc dùng AI Làm đẹp / AI Prompt để nâng cấp ảnh.',
+      })
+      return
+    }
     setRecommending(true)
     try {
       const blendOpts: BlendLookOptions = { colorOnly, lockWhiteBalance: lockWb, lockRetouch: true }
@@ -156,7 +164,7 @@ export function LooksPanel() {
       setFamily('AI Gợi ý Top 5')
       useEditor.getState().notify({
         kind: 'info',
-        message: `AI đã dựng thử 16 bộ màu trên GPU WebGL2 & chọn Top 5 chuẩn nhất cho "${res.sceneLabel}" (Top #1: ${res.top5[0]?.score ?? 0}/100đ).`,
+        message: `AI đã dựng thử bộ màu trên GPU WebGL2 & chọn Top ${res.top5.length} chuẩn nhất cho "${res.sceneLabel}" (Top #1: ${res.top5[0]?.score ?? 0}/100đ).`,
       })
     } finally {
       setRecommending(false)
@@ -222,6 +230,21 @@ export function LooksPanel() {
       cancelled = true
     }
   }, [image, displayedLooks, thumbs, colorOnly, lockWb])
+
+  useEffect(() => {
+    const onImported = (event: Event) => {
+      const detail = (event as CustomEvent<{ imported: Look[]; allUserLooks: Look[]; appliedId: string | null }>).detail
+      if (!detail) return
+      setUserLooks(detail.allUserLooks)
+      setFamily('Của tôi')
+      if (detail.appliedId) {
+        setSelected(detail.appliedId)
+        setAmount(100)
+      }
+    }
+    window.addEventListener('sac:presets-imported', onImported)
+    return () => window.removeEventListener('sac:presets-imported', onImported)
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -390,7 +413,7 @@ export function LooksPanel() {
           <span className="looks-count">{allLooks.length} màu</span>
         </div>
         <h2>Kho Bộ Màu Pro</h2>
-        <p>Phím <b>[ / ]</b> duyệt nhanh · Bấm <b>×</b> hoặc chuột phải để loại bỏ màu không đẹp.</p>
+        <p>Phím <b>[ / ]</b> duyệt nhanh · Kéo thả tệp <b>.xmp / .cube / .json</b> vào để áp &amp; tự lưu.</p>
       </div>
 
       <div className="looks-search">
@@ -498,28 +521,40 @@ export function LooksPanel() {
             className="btn"
             style={{ height: 24, padding: '0 8px', fontSize: 10, flex: 1 }}
             onClick={() => packInputRef.current?.click()}
+            title="Nhập tệp Preset ngoài (.xmp, .cube, .lrtemplate, .json) — tự áp dụng & lưu vào Của tôi"
           >
-            Nhập gói .json
+            + Nhập Preset
           </button>
           <input
             ref={packInputRef}
             type="file"
             hidden
-            accept=".json"
+            multiple
+            accept=".xmp,.cube,.lrtemplate,.json"
             onChange={async (e) => {
-              const f = e.target.files?.[0]
-              if (f) {
-                try {
-                  const imported = parseUserPack(await f.text())
-                  const next = [...imported, ...userLooks]
-                  setUserLooks(next)
-                  saveUserLooks(next)
-                  useEditor.getState().notify({ kind: 'info', message: `Đã nhập ${imported.length} bộ màu cá nhân.` })
-                } catch (err) {
+              const files = [...(e.target.files ?? [])]
+              if (files.length) {
+                const { imported, allUserLooks, errors } = await importExternalPresetFiles(files)
+                if (imported.length > 0) {
+                  setUserLooks(allUserLooks)
+                  setFamily('Của tôi')
+                  if (image) {
+                    setSelected(imported[0].id)
+                    setAmount(100)
+                    commit(buildBlended(imported[0], 100), {
+                      kind: 'text',
+                      text: `Preset ngoài: ${imported[0].name}`,
+                    })
+                  }
                   useEditor.getState().notify({
-                    kind: 'error',
-                    message: err instanceof Error ? err.message : 'Không đọc được gói màu.',
+                    kind: 'info',
+                    message: image
+                      ? `Đã áp dụng "${imported[0].name}" và lưu ${imported.length} bộ màu vào Của tôi.`
+                      : `Đã lưu ${imported.length} bộ màu vào Của tôi.`,
                   })
+                }
+                if (errors.length > 0) {
+                  useEditor.getState().notify({ kind: 'error', message: errors[0] })
                 }
               }
               e.target.value = ''
@@ -560,7 +595,7 @@ export function LooksPanel() {
           {family === 'Yêu thích'
             ? 'Chưa có bộ màu yêu thích. Bấm biểu tượng ★ trên thẻ màu để lưu nhanh.'
             : family === 'Của tôi'
-              ? 'Chưa có bộ màu cá nhân. Chỉnh ảnh rồi bấm "+ Lưu màu" ở trên.'
+              ? 'Chưa có bộ màu cá nhân. Kéo thả tệp .xmp, .cube, .lrtemplate, .json vào cửa sổ hoặc bấm "+ Lưu" ở trên.'
               : 'Không tìm thấy bộ màu phù hợp.'}
         </p>
       ) : (

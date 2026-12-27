@@ -61,7 +61,7 @@ export function Dropzone() {
       }}
     >
       <div className="dropzone__inner ictc-welcome">
-        <span className="ictc-welcome__pill">ICTC STUDIO PRO v4.6.0 · TRỌN BỘ CHỈNH MÀU PRO · AI PROMPT · XÓA VẬT THỂ &amp; PHỤC CHẾ</span>
+        <span className="ictc-welcome__pill">ICTC STUDIO PRO v4.6.1 · TRỌN BỘ CHỈNH MÀU PRO · AI PROMPT · XÓA VẬT THỂ &amp; PHỤC CHẾ</span>
         <div className="dropzone__icon">
           <IconImage />
         </div>

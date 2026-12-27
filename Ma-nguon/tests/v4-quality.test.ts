@@ -24,6 +24,14 @@ import {
 } from '../src/lib/aiDeepEngine'
 import { parsePromptIntent, runPromptAiEnhance } from '../src/lib/promptAiEngine'
 import { PROMPT_LIBRARY } from '../src/types/promptLibrary'
+import {
+  STUDIO_BACKDROPS,
+  compositeStudioBackground,
+  computeSubjectAlphaMatte,
+  eraseMaskedObject,
+  removeGlassReflection,
+  restoreOldPhoto,
+} from '../src/lib/aiRestoreTools'
 
 async function solidBitmap(r: number, g: number, b: number, w = 64, h = 64): Promise<ImageBitmap> {
   const c = document.createElement('canvas')
@@ -368,5 +376,57 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
       src.close()
       ref.close()
     }
+  })
+
+  it('v4.5 AI Restore Tools: Magic Eraser, Glare Removal, Old Photo Restore & Studio Backdrop Swap', () => {
+    const w = 32
+    const h = 32
+    const img = new ImageData(w, h)
+    // Clean grey background with a bright red square object in center (12..19)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = (y * w + x) * 4
+        const inObj = x >= 12 && x <= 19 && y >= 12 && y <= 19
+        img.data[p] = inObj ? 245 : 120
+        img.data[p + 1] = inObj ? 20 : 122
+        img.data[p + 2] = inObj ? 20 : 125
+        img.data[p + 3] = 255
+      }
+    }
+    const mask = new Uint8Array(w * h)
+    for (let y = 11; y <= 20; y++) for (let x = 11; x <= 20; x++) mask[y * w + x] = 255
+
+    // 1. Magic Eraser should replace the bright red object with ~120 grey background
+    const erased = eraseMaskedObject(img, mask)
+    const centerP = (16 * w + 16) * 4
+    expect(erased.data[centerP]).toBeLessThan(150)
+    expect(erased.data[centerP + 1]).toBeGreaterThan(95)
+
+    // 2. Reflection Removal reduces bright low-sat specular glare
+    const glareImg = new ImageData(w, h)
+    for (let i = 0; i < glareImg.data.length; i += 4) {
+      glareImg.data[i] = 235; glareImg.data[i + 1] = 230; glareImg.data[i + 2] = 228; glareImg.data[i + 3] = 255
+    }
+    const deglared = removeGlassReflection(glareImg, { strength: 80, detailRecovery: 60 })
+    expect(deglared.data[0]).toBeLessThan(220)
+
+    // 3. Old Photo Restore stretches faded low-contrast print & repairs bright scratch
+    const faded = new ImageData(w, h)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = (y * w + x) * 4
+        const v = x < 16 ? 95 : 155
+        faded.data[p] = v + 12; faded.data[p + 1] = v + 4; faded.data[p + 2] = v - 10; faded.data[p + 3] = 255
+      }
+    }
+    const restored = restoreOldPhoto(faded, { scratchRepair: 60, deFade: 90, clarityRestore: 50, colorize: 25 })
+    expect(restored.data[(16 * w + 24) * 4] - restored.data[(16 * w + 4) * 4]).toBeGreaterThan(100)
+
+    // 4. Studio Background Swap separates uniform border from center subject & composites backdrop
+    const alpha = computeSubjectAlphaMatte(img, 35)
+    expect(alpha[0]).toBe(0) // border = background
+    expect(alpha[16 * w + 16]).toBe(255) // center = subject
+    const swapped = compositeStudioBackground(img, alpha, STUDIO_BACKDROPS[0], 35, 0)
+    expect(swapped.data[0]).not.toBe(120) // border replaced by studio backdrop
   })
 })

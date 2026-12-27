@@ -22,6 +22,7 @@ import { LicenseDialog } from './components/LicenseDialog'
 import { UpdateDialog } from './components/UpdateDialog'
 import { AiScanOverlay } from './components/AiScanOverlay'
 import { PromptStudioDialog } from './components/PromptStudioDialog'
+import { FoneoToolsDialog } from './components/FoneoToolsDialog'
 import { SharpQualityDialog } from './components/SharpQualityDialog'
 import { NegativeLabDialog } from './components/NegativeLabDialog'
 import { MidiDialog } from './components/MidiDialog'
@@ -65,6 +66,7 @@ export default function App() {
   const [exporting, setExporting] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [promptStudioOpen, setPromptStudioOpen] = useState(false)
+  const [foneoOpen, setFoneoOpen] = useState(false)
   const [idOpen, setIdOpen] = useState(false)
   const [skyOpen, setSkyOpen] = useState(false)
   const [bokehOpen, setBokehOpen] = useState(false)
@@ -243,6 +245,7 @@ export default function App() {
             onOpenRetouch={() => setRetouchOpen(true)}
             onOpenNegativeLab={() => setNegLabOpen(true)}
             onOpenMidi={() => setMidiOpen(true)}
+            onOpenFoneo={() => setFoneoOpen(true)}
           />
           {image ? (
             <CanvasView
@@ -259,7 +262,7 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v4.4.2</span>
+              <span>ICTC Studio Pro v4.5.0</span>
               {image.isRaw && (
                 <span style={{ color: '#93c5fd', fontWeight: 600 }} title="Đang giải mã từ ảnh xem trước JPEG nhúng trong tệp RAW">
                   RAW · Xem nhanh JPEG nhúng
@@ -398,6 +401,7 @@ export default function App() {
       {faceAiOpen && <FaceAiDialog onClose={() => setFaceAiOpen(false)} />}
       {aiScanOpen && <AiScanOverlay onClose={() => setAiScanOpen(false)} />}
       {promptStudioOpen && <PromptStudioDialog onClose={() => setPromptStudioOpen(false)} />}
+      {foneoOpen && <FoneoToolsDialog onClose={() => setFoneoOpen(false)} />}
       {sharpOpen && (
         <SharpQualityDialog
           onClose={() => setSharpOpen(false)}

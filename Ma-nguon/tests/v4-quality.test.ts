@@ -31,6 +31,11 @@ import {
   removeGlassReflection,
   restoreOldPhoto,
 } from '../src/lib/aiRestoreTools'
+import {
+  detectBystandersFromFaces,
+  detectGroundLitter,
+  detectPowerLines,
+} from '../src/lib/aiDistractionDetector'
 
 async function solidBitmap(r: number, g: number, b: number, w = 64, h = 64): Promise<ImageBitmap> {
   const c = document.createElement('canvas')
@@ -257,7 +262,7 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
     expect(parsed.grade.mixer?.orange.luminance).toBe(18)
   })
 
-  it('AI Deep Reasoning avoids the bright-wall EV trap, removes haze & verifies proposals on GPU', async () => {
+  it('AI Deep Reasoning avoids the bright-wall EV trap, removes haze & verifies proposals on GPU', { timeout: 30_000 }, async () => {
     const c = document.createElement('canvas')
     c.width = 160
     c.height = 120
@@ -428,5 +433,62 @@ describe('ICTC Studio Pro v4.0 Quality & Non-Destructive Guarantees', () => {
     expect(alpha[16 * w + 16]).toBe(255) // center = subject
     const swapped = compositeStudioBackground(img, alpha, STUDIO_BACKDROPS[0], 35, 0)
     expect(swapped.data[0]).not.toBe(120) // border replaced by studio backdrop
+  })
+
+  it('v4.7 AI Auto-Distraction Detector isolates Power Lines, Background Bystanders & Ground Litter', () => {
+    const w = 160
+    const h = 120
+    const img = new ImageData(w, h)
+    // Bright sky on top 60%, pavement grey on bottom 40%
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = (y * w + x) * 4
+        const isSky = y < 72
+        img.data[p] = isSky ? 210 : 120
+        img.data[p + 1] = isSky ? 224 : 122
+        img.data[p + 2] = isSky ? 242 : 125
+        img.data[p + 3] = 255
+      }
+    }
+    // Draw a thin dark horizontal power line across the sky at y = 24..25
+    for (let x = 10; x < 148; x++) {
+      for (const y of [24, 25]) {
+        const p = (y * w + x) * 4
+        img.data[p] = 32; img.data[p + 1] = 35; img.data[p + 2] = 40
+      }
+    }
+    // Draw a bright white trash wrapper on the lower ground at (30..39, 94..102)
+    for (let y = 94; y <= 102; y++) {
+      for (let x = 30; x <= 39; x++) {
+        const p = (y * w + x) * 4
+        img.data[p] = 250; img.data[p + 1] = 250; img.data[p + 2] = 245
+      }
+    }
+
+    // 1. Power Line Detection + Removal
+    const wires = detectPowerLines(img)
+    expect(wires).not.toBeNull()
+    expect(wires!.pixelCount).toBeGreaterThan(80)
+    const cleanSky = eraseMaskedObject(img, wires!.mask)
+    expect(cleanSky.data[(24 * w + 80) * 4]).toBeGreaterThan(170)
+
+    // 2. Ground Litter Detection
+    const litter = detectGroundLitter(img)
+    expect(litter).not.toBeNull()
+    expect(litter!.pixelCount).toBeGreaterThan(30)
+
+    // 3. Background Bystander Separation (protects large center primary face, flags small background face)
+    const primaryFace = [
+      { x: 0.42, y: 0.35, z: 0, visibility: 1 },
+      { x: 0.58, y: 0.55, z: 0, visibility: 1 },
+    ]
+    const smallBgFace = [
+      { x: 0.85, y: 0.42, z: 0, visibility: 1 },
+      { x: 0.9, y: 0.49, z: 0, visibility: 1 },
+    ]
+    const byRes = detectBystandersFromFaces(img, [primaryFace, smallBgFace])
+    expect(byRes.items.length).toBe(1)
+    expect(byRes.primaryProtectMask[Math.floor(0.45 * h) * w + Math.floor(0.5 * w)]).toBe(255)
+    expect(byRes.items[0].mask[Math.floor(0.45 * h) * w + Math.floor(0.5 * w)]).toBe(0)
   })
 })

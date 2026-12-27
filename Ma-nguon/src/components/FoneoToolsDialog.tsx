@@ -10,6 +10,11 @@ import {
   restoreOldPhoto,
   type StudioBackdropPreset,
 } from '../lib/aiRestoreTools'
+import {
+  scanImageDistractions,
+  type DetectedDistraction,
+  type DistractionKind,
+} from '../lib/aiDistractionDetector'
 import { IconCheck, IconClose, IconSparkles } from './icons'
 
 type FoneoTab = 'eraser' | 'glare' | 'restore' | 'backdrop'
@@ -24,6 +29,11 @@ export function FoneoToolsDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [undoCount, setUndoCount] = useState(0)
+
+  // AI Auto-Distraction Detection state
+  const [detectedItems, setDetectedItems] = useState<DetectedDistraction[]>([])
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([])
+  const [scanMsg, setScanMsg] = useState('')
 
   // Reflection removal state
   const [glareStrength, setGlareStrength] = useState(65)
@@ -100,6 +110,65 @@ export function FoneoToolsDialog({ onClose }: { onClose: () => void }) {
     const ov = overlayCanvasRef.current
     if (maskRef.current) maskRef.current.fill(0)
     if (ov) ov.getContext('2d')!.clearRect(0, 0, ov.width, ov.height)
+    setDetectedItems([])
+    setSelectedItemIds([])
+    setScanMsg('')
+  }
+
+  const paintCombinedAutoMask = (items: DetectedDistraction[], activeIds: string[]) => {
+    const ov = overlayCanvasRef.current
+    const mask = maskRef.current
+    if (!ov || !mask) return
+    mask.fill(0)
+    const ctx = ov.getContext('2d')!
+    ctx.clearRect(0, 0, ov.width, ov.height)
+
+    const w = ov.width
+    const h = ov.height
+    const ovImg = ctx.createImageData(w, h)
+    const d = ovImg.data
+    for (const item of items) {
+      if (!activeIds.includes(item.id)) continue
+      const isWire = item.kind === 'powerlines'
+      const isPerson = item.kind === 'bystanders'
+      const r = isWire ? 168 : isPerson ? 239 : 245
+      const g = isWire ? 85 : isPerson ? 68 : 158
+      const b = isWire ? 247 : isPerson ? 68 : 11
+      for (let i = 0; i < mask.length; i++) {
+        if (item.mask[i] > 40) {
+          mask[i] = 255
+          const p = i * 4
+          d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 165
+        }
+      }
+    }
+    ctx.putImageData(ovImg, 0, 0)
+  }
+
+  const runAiDistractionScan = async (kinds: DistractionKind[]) => {
+    const c = displayCanvasRef.current
+    if (!c || busy) return
+    setBusy(true)
+    setScanMsg('AI đang phân tích dây điện, người phía sau & rác mặt đất…')
+    try {
+      redrawDisplay(false)
+      const res = await scanImageDistractions(c, kinds)
+      setDetectedItems(res.items)
+      const ids = res.items.map((x) => x.id)
+      setSelectedItemIds(ids)
+      setScanMsg(res.summary)
+      paintCombinedAutoMask(res.items, ids)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const toggleDetectedItem = (id: string) => {
+    const next = selectedItemIds.includes(id)
+      ? selectedItemIds.filter((x) => x !== id)
+      : [...selectedItemIds, id]
+    setSelectedItemIds(next)
+    paintCombinedAutoMask(detectedItems, next)
   }
 
   const pushHistory = () => {
@@ -427,13 +496,69 @@ export function FoneoToolsDialog({ onClose }: { onClose: () => void }) {
             </div>
 
             {tab === 'eraser' && (
-              <div className="lumato-tool-box" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <strong style={{ fontSize: 12 }}>Xóa Vật Thể Thông Minh (Magic Eraser)</strong>
-                <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0 }}>
-                  Tô cọ đỏ phủ kín vật thể thừa (dây điện, biển báo, người lạ, vết bẩn) rồi bấm <b>Xóa vật thể</b>. Thuật toán tự tái tạo kết cấu nền xung quanh.
+              <div className="lumato-tool-box" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                <strong style={{ fontSize: 12 }}>AI Tự Động Nhận Diện &amp; Xóa Vật Thể Thừa</strong>
+                <p style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: 0 }}>
+                  Bấm nút AI bên dưới để tự khoanh vùng <b>dây điện, người lọt khung phía sau, rác mặt đất</b> (tự bảo vệ chủ thể chính), hoặc tô cọ đỏ thủ công rồi bấm <b>Xóa vật thể</b>.
                 </p>
-                <label className="field__label">
-                  Cỡ cọ tô: <b>{brushSize}px</b>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 5 }}>
+                  <button
+                    type="button"
+                    className="btn btn--active"
+                    disabled={busy}
+                    onClick={() => void runAiDistractionScan(['powerlines', 'bystanders', 'litter'])}
+                  >
+                    <IconSparkles size={12} /> AI Quét Tất Cả
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => void runAiDistractionScan(['powerlines'])}
+                  >
+                    ⚡ Quét Dây điện
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => void runAiDistractionScan(['bystanders'])}
+                  >
+                    👥 Quét Người thừa
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => void runAiDistractionScan(['litter'])}
+                  >
+                    🗑️ Quét Rác mặt đất
+                  </button>
+                </div>
+
+                {scanMsg && (
+                  <div style={{ fontSize: 10.5, color: '#93c5fd', background: 'var(--bg)', padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border)' }}>
+                    {scanMsg}
+                  </div>
+                )}
+
+                {detectedItems.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {detectedItems.map((item) => (
+                      <label key={item.id} className="ai-check" style={{ fontSize: 11 }}>
+                        <input
+                          type="checkbox"
+                          checked={selectedItemIds.includes(item.id)}
+                          onChange={() => toggleDetectedItem(item.id)}
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                <label className="field__label" style={{ marginTop: 2 }}>
+                  Cọ tô bổ sung thủ công: <b>{brushSize}px</b>
                   <input
                     type="range"
                     min={8}
@@ -444,7 +569,7 @@ export function FoneoToolsDialog({ onClose }: { onClose: () => void }) {
                   />
                 </label>
                 <button type="button" className="btn btn--primary" disabled={busy} onClick={runMagicErase}>
-                  <IconSparkles size={13} /> {busy ? 'Đang tái tạo nền…' : 'Xóa vật thể đã tô'}
+                  <IconSparkles size={13} /> {busy ? 'Đang tái tạo nền…' : 'Xóa vật thể đã chọn'}
                 </button>
               </div>
             )}

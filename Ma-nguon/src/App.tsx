@@ -262,7 +262,7 @@ export default function App() {
           )}
           {image && (
             <div className="photo-status">
-              <span>ICTC Studio Pro v4.5.0</span>
+              <span>ICTC Studio Pro v4.6.0</span>
               {image.isRaw && (
                 <span style={{ color: '#93c5fd', fontWeight: 600 }} title="Đang giải mã từ ảnh xem trước JPEG nhúng trong tệp RAW">
                   RAW · Xem nhanh JPEG nhúng

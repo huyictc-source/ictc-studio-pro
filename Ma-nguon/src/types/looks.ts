@@ -10,8 +10,6 @@ import { LOOKS_PRO } from './looksPro'
 import { LOOKS_LANDSCAPE_PRO } from './looksLandscapePro'
 import { LOOKS_FILM_ART } from './looksFilmArt'
 import { LOOKS_MASTER_V4 } from './looksMasterV4'
-import { LOOKS_USER_PACK } from './looksUserPack'
-import { LOOKS_DRIVE_PACK } from './looksDrivePack'
 
 export type Look = {
   id: string
@@ -115,7 +113,6 @@ export const LOOKS: Look[] = [
   // =========================================================================
   look('neutral', 'Nguyên bản', 'Cơ bản', 'Không áp dụng bộ màu.', '#a0a29d', {}),
   ...LOOKS_MASTER_V4,
-  ...LOOKS_USER_PACK,
   look(
     'clean',
     'Sự kiện trong trẻo',
@@ -1765,7 +1762,6 @@ export const LOOKS: Look[] = [
   ...LOOKS_PRO,
   ...LOOKS_LANDSCAPE_PRO,
   ...LOOKS_FILM_ART,
-  ...LOOKS_DRIVE_PACK,
 ]
 
 export interface BlendLookOptions {

@@ -3,9 +3,15 @@ import { DEFAULT_ADJUSTMENTS } from '../types/adjustments'
 import { defaultGrade } from '../types/grade'
 
 const STORAGE_KEY = 'ictc-user-presets-v1'
+const PURGE_FLAG_KEY = 'ictc-purged-user-presets-v441'
 
 export function loadUserLooks(): Look[] {
   try {
+    if (!localStorage.getItem(PURGE_FLAG_KEY)) {
+      localStorage.removeItem(STORAGE_KEY)
+      localStorage.setItem(PURGE_FLAG_KEY, '1')
+      return []
+    }
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)

@@ -90,8 +90,8 @@ export function TopBar({
         <span className="topbar__name">
           ICTC <small>STUDIO PRO</small>
         </span>
-        <span className="version-badge" title="ICTC Studio Pro v4.4.0">
-          v4.4.0
+        <span className="version-badge" title="ICTC Studio Pro v4.4.1">
+          v4.4.1
         </span>
         <button
           type="button"
@@ -251,7 +251,7 @@ export function TopBar({
       {image && (
         <button className="btn btn--primary" onClick={onExport}>
           <IconDownload />
-          <span className="btn--wide-only">{t.app.export}</span>
+          <span>{t.app.export}</span>
         </button>
       )}
 

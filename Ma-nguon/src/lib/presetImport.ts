@@ -64,10 +64,10 @@ export function parseLrTemplate(text: string): { adjustments: Adjustments; grade
   mapAdj('IncrementalTint', 'tint', -100, 100)
   mapAdj('Vibrance', 'vibrance', -100, 100)
   mapAdj('Saturation', 'saturation', -100, 100)
-  mapAdj('Texture', 'texture', -100, 100)
-  mapAdj('Clarity2012', 'clarity', -100, 100)
+  mapAdj('Texture', 'texture', -35, 100)
+  mapAdj('Clarity2012', 'clarity', -35, 100)
   mapAdj('Sharpness', 'sharpness', 0, 100, 0.7)
-  mapAdj('LuminanceSmoothing', 'denoise', 0, 100)
+  mapAdj('LuminanceSmoothing', 'denoise', 0, 30, 0.35)
   mapAdj('GrainAmount', 'grain', 0, 100)
 
   if (/\bConvertToGrayscale\s*=\s*true\b/i.test(text)) {

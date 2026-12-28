@@ -213,13 +213,13 @@ void main() {
     c = mix(c, blurred, u_blur);
   }
 
-  // --- Orton / Dreamy Mystical Glow ---------------------------------------
+  // --- Orton / Dreamy Mystical Glow (highlight-only so midtones stay razor sharp) ---
   if (u_glow > 0.0) {
     float bLum = dot(blurred, LUMA);
-    float highlightMask = smoothstep(0.30, 0.96, bLum);
+    float highlightMask = smoothstep(0.58, 0.98, bLum);
     vec3 bloom = blurred * highlightMask;
-    vec3 screened = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * (1.0 - bloom * 0.85);
-    c = mix(c, screened, u_glow * 0.65);
+    vec3 screened = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * (1.0 - bloom * 0.52);
+    c = mix(c, screened, u_glow * 0.42);
   }
 
   // --- Analog Film Halation (warm red-amber scatter around brights) -------

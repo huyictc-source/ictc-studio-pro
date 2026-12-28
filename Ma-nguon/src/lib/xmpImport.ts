@@ -69,10 +69,10 @@ export function parseXmpPreset(text: string): { adjustments: Adjustments; grade:
     adj.saturation = -100
     count++
   }
-  mapAdj('Texture', 'texture', -100, 100)
-  mapAdj('Clarity2012', 'clarity', -100, 100)
+  mapAdj('Texture', 'texture', -35, 100)
+  mapAdj('Clarity2012', 'clarity', -35, 100)
   mapAdj('Sharpness', 'sharpness', 0, 100, 0.7)
-  mapAdj('LuminanceSmoothing', 'denoise', 0, 100)
+  mapAdj('LuminanceSmoothing', 'denoise', 0, 30, 0.35)
   mapAdj('GrainAmount', 'grain', 0, 100)
   const vig = readAttr(text, 'PostCropVignetteAmount')
   if (vig !== null) {

@@ -133,7 +133,7 @@ vec3 retarget(vec3 c, float lum, float target) {
   // colour as they compress, so chroma is pulled back in proportion to how far
   // the pixel travelled — mid-tones, which barely move, are left alone.
   float travel = abs(log2(max(target, 1e-4) / max(lum, 1e-4)));
-  float keep = 1.0 / (1.0 + 0.55 * travel);
+  float keep = 1.0 / (1.0 + 0.28 * travel);
   return mix(vec3(dot(result, LUMA)), result, keep);
 }
 

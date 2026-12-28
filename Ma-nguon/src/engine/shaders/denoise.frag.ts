@@ -20,7 +20,8 @@ void main() {
   vec4 centre = texture(u_image, v_uv);
 
   // How much colour difference still counts as "the same surface".
-  float range = 0.05 + u_amount * 0.10;
+  // Tight edge threshold preserves hair, eyes and fabric texture without smearing.
+  float range = 0.025 + u_amount * 0.055;
   float twoRangeSquared = 2.0 * range * range;
 
   vec3 sum = vec3(0.0);

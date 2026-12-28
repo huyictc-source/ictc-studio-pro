@@ -160,5 +160,11 @@ export function blendLook(
       master: Math.max(-1, Math.min(1, g.wheels[key].master + w.master * t)),
     }
   }
+  if (look.grade.lut) {
+    g.lut = {
+      ...look.grade.lut,
+      amount: Math.max(0, Math.min(1, look.grade.lut.amount * t)),
+    }
+  }
   return { adjustments: a, grade: g }
 }
